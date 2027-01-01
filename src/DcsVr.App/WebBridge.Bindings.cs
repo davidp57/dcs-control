@@ -25,11 +25,13 @@ internal sealed partial class WebBridge
         // Listing the devices can take a moment: never on the window's thread.
         return Task.Run(() =>
         {
-            try { return Reply(id, BindingsStep(data)); }
+            try { if (!Writes(data)) return Reply(id, BindingsStep(data)); lock (_combinationWrites) return Reply(id, BindingsStep(data)); }
             catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or JsonException or KeyNotFoundException or System.ComponentModel.Win32Exception)
             { return JsonData.Serialize(new { id, ok = false, error = e.Message }); }
         });
     }
+    /// <summary>One change of the file at a time: each reads it, changes it and writes it again.</summary>
+    private readonly Lock _combinationWrites = new();
     private static object[] View(DcsVr.Core.Bindings.BindingsFile file) => [.. file.Bindings.Select(b => new { key = b.Action, code = b.Bridge.Code, inputs = b.Inputs, sounds = b.Sounds })];
     private object[]? AppliedCombinations()
     {
@@ -56,6 +58,7 @@ internal sealed partial class WebBridge
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or KeyNotFoundException or InvalidOperationException)
         { return JsonData.Serialize(new { id, ok = false, error = e.Message }); }
     }
+    private static bool Writes(JsonElement data) => data.GetProperty("step").GetString() is "save" or "replace";
     private object BindingsStep(JsonElement data)
     {
         var path = DcsVr.Core.Bindings.BindingsFile.PathIn(service.StateRoot);

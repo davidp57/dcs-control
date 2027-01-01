@@ -106,8 +106,8 @@ public static class BindingsRuntime
         using var reader = new InputReader(); using var sender = new BridgeKeySender(reader.KeyHeld);
         using var presses = new BlockingCollection<KeyBinding>(8);
         // Of the DCS being followed. Opened before the first press, so that it is there however late a module looks.
-        FlightKeys? inside = null; var insideLock = new Lock();
-        void Attach(int? dcs) { lock (insideLock) { inside?.Dispose(); inside = dcs is { } id ? FlightKeys.Open(id) : null; } }
+        FlightKeys? inside = null; var insideLock = new Lock(); var inFlight = 0;
+        void Attach(int? dcs) { Volatile.Write(ref inFlight, dcs ?? 0); lock (insideLock) { inside?.Dispose(); inside = dcs is { } id ? FlightKeys.Open(id) : null; } }
         // Never the name of the pilot's own sound file: this log goes into diagnostic packages.
         using var sounds = new SoundFeedback(action => { lock (insideLock) return inside?.SwitchOf(action); }, (binding, state) => Log($"  {BridgeAction.Find(binding.Action)!.Name} is now: {state.Name}"),
             sound => { if (play?.Invoke(sound) == false) Log("  Its sound could not be played."); });
@@ -117,6 +117,7 @@ public static class BindingsRuntime
         {
             foreach (var binding in presses.GetConsumingEnumerable())
             {
+                if (!ForDcs(binding, ProcessInFront(), Volatile.Read(ref inFlight))) { Log($"{BridgeAction.Find(binding.Action)!.Name}: {binding} -> not pressed: another window is in front of DCS"); continue; }
                 sounds.Before(binding);
                 BridgePress? direct; lock (insideLock) direct = inside?.Press(binding.Action);
                 var result = direct ?? sender.Press(binding.Bridge); sounds.After(binding);
@@ -162,6 +163,13 @@ public static class BindingsRuntime
             foreach (var signal in signals) signal.Dispose();
         }
     }
+
+    /// <summary>The press can be meant for DCS, by the rule of every in-flight key (dcsvr_keys.h, ForDcs): with Shift and Ctrl or
+    /// Alt always, anything else only with DCS in front. Some parts in DCS take a press from here without asking.</summary>
+    internal static bool ForDcs(KeyBinding binding, int inFront, int dcs) => binding.Modifiers > 4 || inFront == dcs;
+    private static int ProcessInFront() => GetForegroundWindow() is var window && window != 0 && GetWindowThreadProcessId(window, out var process) != 0 ? (int)process : 0;
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
 
     /// <summary>Until this DCS ends (null) or the reader is told to stop (why).</summary>
     private static string? WaitForExit(int pid, WaitHandle stopping, WaitHandle standDown, Action everyFewSeconds)

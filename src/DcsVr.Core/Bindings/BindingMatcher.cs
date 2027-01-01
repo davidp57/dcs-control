@@ -6,13 +6,19 @@ public static class BindingMatcher
     /// <summary>The combinations <paramref name="change"/> completes: it is one of their inputs and all the others are held.
     /// One that has keys also wants exactly its Ctrl, Alt and Shift. When one completed combination holds all of another
     /// (button 5 + button 3, and button 3 alone), only the longer one counts.</summary>
+    /// <param name="altGr">AltGr is held, which also works a combination with both Ctrl and Alt (dcsvr_keys.h, Match).</param>
     public static IReadOnlyList<KeyBinding> Completed(IEnumerable<KeyBinding> bindings, InputChange change, Func<int, bool> keyHeld,
-        IReadOnlyCollection<BindingInput> heldOnDevices, IReadOnlyCollection<InputDevice> devices)
+        IReadOnlyCollection<BindingInput> heldOnDevices, IReadOnlyCollection<InputDevice> devices, bool altGr = false)
     {
         if (!change.Down) return [];
-        var completed = bindings.Where(b => Completes(b, change.Input, keyHeld, heldOnDevices, devices)).ToArray();
+        var completed = bindings.Where(b => Completes(b, change.Input, altGr && (b.Modifiers & 3) == 3 ? key => key == BindingKeys.Control || keyHeld(key) : keyHeld, heldOnDevices, devices)).ToArray();
         return completed.Length < 2 ? completed : [.. completed.Where(b => !completed.Any(longer => longer.Extends(b)))];
     }
+
+    /// <summary>What was held at a change, when a look at the devices found several: those that went down after it are not yet.
+    /// Else two buttons pressed at once would complete their combination twice.</summary>
+    internal static IReadOnlyCollection<BindingInput> HeldAt(IReadOnlyCollection<BindingInput> held, IReadOnlyCollection<BindingInput> later) =>
+        later.Count == 0 ? held : [.. held.Where(h => !later.Any(h.Same))];
 
     private static bool Completes(KeyBinding binding, BindingInput pressed, Func<int, bool> keyHeld,
         IReadOnlyCollection<BindingInput> heldOnDevices, IReadOnlyCollection<InputDevice> devices)
@@ -53,6 +59,7 @@ public sealed class BindingCapture(int most = KeyBinding.MaxInputs)
         if (Done || Cancelled) return false;
         var known = _inputs.Any(change.Input.Same);
         if (!change.Down) return known && (Done = true);
+        if (change.AltGr) _inputs.RemoveAll(i => i.Key == BindingKeys.Control);
         if (_inputs.Count == 0 && change.Input.Key == 0x1B) return Cancelled = true;
         if (known || _inputs.Count >= most) return false;
         _inputs.Add(change.Input);

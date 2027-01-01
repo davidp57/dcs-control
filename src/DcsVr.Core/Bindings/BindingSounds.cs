@@ -71,6 +71,9 @@ public static class BindingSounds
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 
+    /// <summary>A file of combinations without the names of the pilot's own sounds, for a diagnostic package.</summary>
+    internal static string WithoutNames(string json) => System.Text.RegularExpressions.Regex.Replace(json, "\"" + FilePrefix + "[^\"]*\"", "\"" + FilePrefix + "(own sound)\"");
+
     /// <summary>A tone there is, or the name of a file of the folder: never a path.</summary>
     internal static bool Valid(string? sound) => sound is not null && (BindingTone.Find(sound) is not null
         || sound.StartsWith(FilePrefix, StringComparison.Ordinal) && sound[FilePrefix.Length..] is { Length: > 4 and <= 120 } name

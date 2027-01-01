@@ -151,6 +151,7 @@ public sealed class BindingRecorder : IDisposable
             if (change.Input.Key == 0x1B) { _capture = null; _result = "cancelled"; return; }
             _shown.Clear();
         }
+        if (change.AltGr) { _heldNow.RemoveAll(i => i.Key == BindingKeys.Control); _shown.RemoveAll(i => i.Key == BindingKeys.Control); }
         _heldNow.Add(change.Input); _shown.RemoveAll(change.Input.Same); _shown.Add(change.Input);
     }
 

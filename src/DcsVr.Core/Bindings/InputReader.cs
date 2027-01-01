@@ -19,6 +19,8 @@ public sealed class InputReader : IDisposable
     private Thread? _thread;
     private DirectInputDevices? _controllers;
     private long _refreshAt = -1;
+    /// <summary>What the same look found pressed, and is not told yet.</summary>
+    private IReadOnlyCollection<BindingInput> _later = [];
 
     public InputReader() : this(false) { }
     internal InputReader(bool keyboardAsDevice) { _keyboardAsDevice = keyboardAsDevice; _procedure = OnMessage; }
@@ -34,7 +36,7 @@ public sealed class InputReader : IDisposable
 
     /// <summary>The combinations a change completes. Only for a handler of <see cref="Changed"/>.</summary>
     public IReadOnlyList<KeyBinding> Completed(IEnumerable<KeyBinding> bindings, InputChange change) =>
-        BindingMatcher.Completed(bindings, change, _keyboard.Held, _controllers?.Held() ?? [], _controllers?.Devices ?? []);
+        BindingMatcher.Completed(bindings, change, _keyboard.Held, BindingMatcher.HeldAt(_controllers?.Held() ?? [], _later), _controllers?.Devices ?? [], _keyboard.AltGr);
 
     /// <exception cref="Win32Exception">The keyboard cannot be read.</exception>
     public void Start()
@@ -101,7 +103,8 @@ public sealed class InputReader : IDisposable
                 _refreshAt = -1;
                 if (!_keyboardAsDevice) { _controllers.Refresh(); DevicesListed?.Invoke(_controllers.Devices); }
             }
-            foreach (var change in _controllers.Poll()) Changed?.Invoke(change);
+            var changes = _controllers.Poll();
+            for (var i = 0; i < changes.Count; i++) { _later = [.. changes.Skip(i + 1).Where(c => c.Down).Select(c => c.Input)]; Changed?.Invoke(changes[i]); }
         }
     }
 
