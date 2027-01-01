@@ -18,6 +18,7 @@ defaults:
 env:
   DCSC_SKIP_TIMING_TESTS: '1'
 jobs:
+  # Each by its own build script, which also runs its tests. A new layer is one entry here.
   layer:
     name: Layer ${{ matrix.name }}
     runs-on: windows-2025-vs2026  # the Quad Views project asks for the v145 toolset
@@ -27,27 +28,45 @@ jobs:
       matrix:
         include:
           - name: pupil-shift
-            build: ./scripts/fetch-integrations.ps1; ./scripts/build-pupil-shift.ps1
+            build: ./scripts/fetch-integrations.ps1; ./scripts/build-pupil-shift.ps1  # the OpenXR headers come with Cheeky
+            output: artifacts/native/pupil-shift
           - name: cheeky
             build: ./scripts/fetch-integrations.ps1; ./scripts/build-upstream.ps1 -Component cheeky
+            output: artifacts/native/cheeky/bin/Release
           - name: ofxr
             build: ./scripts/fetch-integrations.ps1; ./scripts/build-ofxr-djules75.ps1
+            output: artifacts/native/ofxr-djules75
           - name: quadviews
             build: ./scripts/build-quadviews.ps1
-          - name: dcsqvcull
-            build: ./scripts/build-dcsqvcull.ps1
-          - name: binaural
+            output: external/quadviews/bin/x64/Release
+          - name: dcsqvcull  # the flag leaves out its *_gpu tests: they want a real graphics card (native/dcsqvcull/CMakeLists.txt)
+            build: $env:DCSC_PILOT_BUSY = New-Item -ItemType File "$env:RUNNER_TEMP/pilot-busy.flag"; ./scripts/build-dcsqvcull.ps1
+            output: artifacts/native/dcsqvcull
+          - name: binaural  # compiled into dcsqvcull: its tests alone, no DLL
             build: ./scripts/build-binaural.ps1
           - name: cpu-opt
             build: ./scripts/build-dcs-cpu-opt.ps1
+            output: artifacts/native/dcs-cpu-opt/x86_64-pc-windows-msvc/release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - run: ${{ matrix.build }}
+      - if: matrix.output
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: layer-${{ matrix.name }}
+          path: |
+            ${{ matrix.output }}/*.dll
+            ${{ matrix.output }}/*.json
+            !${{ matrix.output }}/nvngx*
+          if-no-files-found: error
+          retention-days: 7
 
+  # What needs the built layers: the chain of the three OpenXR layers, and the C# tests.
   app:
-    name: App and C# tests
+    name: App, layer chain and C# tests
+    needs: layer
     runs-on: windows-2025-vs2026
     timeout-minutes: 60
     env:
@@ -62,6 +81,24 @@ jobs:
       - run: New-Item -ItemType File $env:DCSC_PERSONAL_PATTERNS | Out-Null
       - run: ./scripts/check.ps1 -Build
       - run: ./scripts/fetch-integrations.ps1
-      - run: dotnet run --project tests/DcsVr.Tests -c Release
-      - if: always()
-        run: Get-Content artifacts/tests/last-failed.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: { name: layer-cheeky, path: artifacts/native/cheeky/bin/Release }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: { name: layer-quadviews, path: external/quadviews/bin/x64/Release }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: { name: layer-ofxr, path: artifacts/native/ofxr-djules75 }
+      - name: The built layers above each other
+        run: |
+          $build = 'artifacts/native/pupil-shift'
+          ./scripts/msvc.cmd cmake -S native/pupil_shift -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE) { exit 1 }
+          ./scripts/msvc.cmd cmake --build $build --target layer_chain_test edge_chain_test
+          if ($LASTEXITCODE) { exit 1 }
+          ./scripts/msvc.cmd ctest --test-dir $build --output-on-failure --no-tests=error -R '_chain$' | Tee-Object -Variable said
+          if ($LASTEXITCODE) { exit 1 }
+          if ($said -match 'Skipped') { Write-Host '::error::A chain test did not run: a layer it needs is missing.'; exit 1 }
+      - name: The setup, which the C# tests read
+        run: ./scripts/build-setup.ps1
+      - run: dotnet build tests/DcsVr.Tests -c Release -v q -nologo
+      - name: C# tests
+        run: ./.github/fork-build/csharp-tests.ps1
