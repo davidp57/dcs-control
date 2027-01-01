@@ -136,6 +136,9 @@ static class PressKindsTests
         {
             Is(new Bench([On(Shift, B)]).Run(900, 30, new(B, 0, 600), new(Shift, 90, 210), new(Shift, 300, 390))[0], "90-210 300-390", "the modifier last, twice");
             var own = new Bench([On(Shift), On(Shift, B), normal]).Run(900, 30, new(Shift, 0, 600), new(B, 90, 210), new(B, 300, 390)); Is(own[0] + "|" + own[1] + "|" + own[2], "0-600|90-210 300-390|", "a modifier with its own");
+            // The button a moment before its modifier, which stays held: the press is over with the button, and the next ones count.
+            Hold[] early = [new(Shift, 30, 900), new(B, 0, 150), new(B, 300, 390), new(B, 480, 600)];
+            Is(new Bench([On(Shift, B)]).Run(1200, 30, early)[0], "30-150 300-390 480-600", "the button first, then tapped"); Is(new Bench([On(PressKind.Long, Shift, B)]).Run(1200, 30, early)[0], "", "no long press of the modifier");
         });
 
         test("Press kinds: a button held when its device is connected is no press", () =>
@@ -159,12 +162,14 @@ static class PressKindsTests
         test("Press kinds: what is held goes up when its device is gone, and nothing is pressed by that", () =>
         {
             Bench Lost(int after, params KeyBinding[] bindings) { var bench = new Bench(bindings); bench.Change(B, true); bench.Tick(); for (bench.Now = 15; bench.Now <= 1500; bench.Now += 15) { if (bench.Now == after) bench.Lose(); bench.Tick(); } return bench; }
-            Is(Lost(300, normal)[0], "0-390", "a normal press"); Is(Lost(900, normal, longB)[1], "510-990", "a long press");
+            Is(Lost(300, normal)[0], "0-405", "a normal press"); Is(Lost(900, normal, longB)[1], "510-1005", "a long press");
             var early = Lost(300, normal, longB); Is(early[0] + "|" + early[1], "|", "before it was known which press it is");
             Is(Lost(495, longB)[0], "", "gone just before it was long");
             var half = new Bench([normal, doubleB]).Run(90, 30, new Hold(B, 0, 60)); half.Change(B, true); half.Lose(); half.Run(900, 30); Is(half[0] + "|" + half[1], "|120-240", "in the second press");
             // The devices are listed again: gone for a moment, and no event tells that it is held still.
             var listed = new Bench([normal]); listed.Change(B, true); listed.Tick(); listed.Lose(); listed.Now = 60; listed.Tick(); listed.Find(B); listed.Now = 90; listed.Tick(); listed.Now = 5000; listed.Tick(); Is(listed[0], "0-", "gone for less than a moment");
+            // That listing takes its time, and the first look after it finds the device not read yet.
+            var slow = new Bench([normal]); slow.Change(B, true); slow.Tick(); slow.Lose(); slow.Now = 400; slow.Tick(); slow.Find(B); slow.Now = 415; slow.Tick(); slow.Now = 5000; slow.Tick(); Is(slow[0], "0-", "a slow listing");
         });
 
         test("Press kinds: other combinations or the end let everything go, and what is still held waits for its next press", () =>
@@ -174,6 +179,15 @@ static class PressKindsTests
             bench.Tracker.ReleaseAll(); bench.Tracker.ReleaseAll(); Is(bench[0], "0-200 1000-1000", "the end");
         });
 
+        test("Press kinds: one button recorded before and after its device got another GUID is one button", () =>
+        {
+            var old = BindingInput.OfButton("{99999999-0000-0000-0000-000000000000}", Stick.Name, 1); KeyBinding[] recorded = [On(old), longB];
+            var now = BindingMatcher.OnConnected(recorded, [Stick, Throttle]); Is(Poll([.. now], [(0, 1000)], 1500)[0], "", "the normal one waits");
+            require(now[0].Inputs[0].Same(B) && ReferenceEquals(now[1], longB), "Only the old GUID is changed.");
+            require(ReferenceEquals(BindingMatcher.OnConnected(now, [Stick]), now) && ReferenceEquals(BindingMatcher.OnConnected(now, []), now), "Nothing to change: the same list.");
+            require(ReferenceEquals(BindingMatcher.OnConnected(recorded, [Stick with { Guid = "{A}" }, Stick with { Guid = "{B}" }]), recorded), "Two of that name: either, as before.");
+        });
+
         test("Press kinds: the times are the pilot's", () =>
         {
             KeyBinding[] all = [normal, longB, doubleB]; var slow = new PressTimings(800, 500);
@@ -181,6 +195,8 @@ static class PressKindsTests
             var apart = Poll(all, [(0, 100), (500, 600)], 2000, timings: slow); Is(apart[0] + "|" + apart[2], "|510-600", "400 ms apart is double with 500");
             require(PressTimings.Of(null, null) == new PressTimings(500, 300) && PressTimings.Of(700, 250) == new PressTimings(700, 250), "The defaults, or what is said.");
             require(PressTimings.Of(10, 99999) == new PressTimings(200, 1000) && PressTimings.Of(99999, 10) == new PressTimings(2000, 100), "Brought into 200-2000 and 100-1000 ms.");
+            var file = BindingsFile.Empty.WithTime(PressKind.Long, 700); require(file.LongPressMs == 700 && file.DoublePressMs is null, "One kind's time is changed alone.");
+            require(file.WithTime(PressKind.Double, 5).Timings == new PressTimings(700, 100) && file.WithTime(PressKind.Long, 500).LongPressMs is null && file.WithTime(PressKind.Normal, 5) == file, "In its range; the default is not written.");
         });
     }
 }

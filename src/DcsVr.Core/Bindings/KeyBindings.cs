@@ -142,6 +142,16 @@ public sealed record BindingsFile(int SchemaVersion, IReadOnlyList<KeyBinding> B
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? LongPressMs { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? DoublePressMs { get; init; }
     [JsonIgnore] public PressTimings Timings => PressTimings.Of(LongPressMs, DoublePressMs);
+    /// <summary>With another time for this kind of press, brought into its range. The default is not written.</summary>
+    public BindingsFile WithTime(PressKind press, int milliseconds)
+    {
+        var (was, now) = (Timings, press switch { PressKind.Long => PressTimings.Of(milliseconds, DoublePressMs), PressKind.Double => PressTimings.Of(LongPressMs, milliseconds), _ => Timings });
+        return now == was ? this : this with
+        {
+            LongPressMs = now.LongMilliseconds == PressTimings.DefaultLong ? null : now.LongMilliseconds,
+            DoublePressMs = now.DoubleMilliseconds == PressTimings.DefaultDouble ? null : now.DoubleMilliseconds
+        };
+    }
     /// <summary>The folder of the combinations and the reader's log, in DCS Control's state folder.</summary>
     public static string FolderIn(string stateRoot) => System.IO.Path.Combine(stateRoot, "bindings");
     public static string PathIn(string stateRoot) => System.IO.Path.Combine(FolderIn(stateRoot), "bindings.json");

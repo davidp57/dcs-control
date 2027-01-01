@@ -25,6 +25,17 @@ public static class BindingMatcher
             || BindingKeys.Modifiers.All(m => keyHeld(m.Key) == ((binding.Modifiers & m.Bit) != 0));
     }
 
+    /// <summary>The same combinations with the GUID each device has now, so that two of them on one button are seen as such
+    /// whenever they were recorded. The very same list when nothing changes. Not where two connected devices have the name:
+    /// <see cref="Is"/> takes either.</summary>
+    public static IReadOnlyList<KeyBinding> OnConnected(IReadOnlyList<KeyBinding> bindings, IReadOnlyCollection<InputDevice> devices)
+    {
+        BindingInput Now(BindingInput input) => input.IsKey || string.IsNullOrEmpty(input.DeviceName) || devices.Any(d => string.Equals(d.Guid, input.DeviceGuid, StringComparison.OrdinalIgnoreCase))
+            || devices.Where(d => d.Name == input.DeviceName).ToArray() is not [var only] ? input : input with { DeviceGuid = only.Guid };
+        KeyBinding[] next = [.. bindings.Select(b => b.Inputs.Select(Now).ToArray() is var inputs && inputs.SequenceEqual(b.Inputs) ? b : b with { Inputs = inputs })];
+        return next.SequenceEqual(bindings, ReferenceEqualityComparer.Instance) ? bindings : next;
+    }
+
     /// <summary>A device is known by its GUID. By its name only when no connected device has that GUID any more: Windows
     /// may give a new one when the USB port changes.</summary>
     internal static bool Is(BindingInput wanted, BindingInput input, IReadOnlyCollection<InputDevice> devices)

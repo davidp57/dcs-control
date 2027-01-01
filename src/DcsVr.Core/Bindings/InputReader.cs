@@ -34,8 +34,8 @@ public sealed class InputReader : IDisposable
     public string? ControllerProblem { get; private set; }
     public bool KeyHeld(int key) => _keyboard.Held(key);
 
-    /// <summary>Whether this very input is held now; false once its device is gone. Only for a handler of this reader's events.</summary>
-    public bool Held(BindingInput input) => input.Key is { } key ? _keyboard.Held(key) : _controllers?.Held().Any(input.Same) == true;
+    /// <summary>Whether this input is held now; false once its device is gone. Only for a handler of this reader's events.</summary>
+    public bool Held(BindingInput input) => input.Key is { } key ? _keyboard.Held(key) : _controllers is { } all && all.Held() is { Count: > 0 } held && all.Devices is var devices && held.Any(h => BindingMatcher.Is(input, h, devices));
 
     /// <summary>The combinations a change completes. Only for a handler of <see cref="Changed"/>.</summary>
     public IReadOnlyList<KeyBinding> Completed(IEnumerable<KeyBinding> bindings, InputChange change) =>

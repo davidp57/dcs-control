@@ -28,15 +28,15 @@ public sealed record PressTimings(int LongMilliseconds = PressTimings.DefaultLon
 /// release, or for the end of the double press's time. Then it is down for a short pulse;</item>
 /// <item>a normal press on any other combination is down as its buttons are, at once.</item>
 /// </list>
-/// The press is that of the input that went down last; the others count at that moment only, so a modifier let go first
-/// changes nothing. Not for several threads.</summary>
+/// The press ends with the input that went down last, or with the button (<see cref="KeyBinding.Button"/>) when a modifier was
+/// that one. The others count at the press only, so a modifier let go first changes nothing. Not for several threads.</summary>
 /// <param name="changed">Told when a function goes down (true) and when it goes up (false).</param>
 public sealed class PressTracker(Action<KeyBinding, bool> changed)
 {
     /// <summary>How long a normal press that had to wait is down: long enough for a layer that looks once an image.</summary>
     internal const int PulseMilliseconds = 100;
-    /// <summary>How long an input may be missing before its press is dropped. Listing the devices again, as Windows asks at
-    /// each one connected, takes them all away for a moment.</summary>
+    /// <summary>How long an input may be missing before its press is dropped, from the first look without it: listing the
+    /// devices again, as Windows asks at each one connected, takes them all away for a moment, and no look comes meanwhile.</summary>
     internal const int LostMilliseconds = 100;
 
     /// <summary>One combination with its functions, and the press under way or the last one.</summary>
@@ -48,7 +48,8 @@ public sealed class PressTracker(Action<KeyBinding, bool> changed)
 
         /// <summary>The input whose press this is; null while it is up.</summary>
         public BindingInput? By;
-        public long PressedAt, ReleasedAt, SeenAt;
+        public long PressedAt, ReleasedAt;
+        public long? MissingSince;
         public bool Second, LongTaken;
         /// <summary>The last press was a short, first one: another soon after it makes a double press.</summary>
         public bool CanDouble;
@@ -79,7 +80,7 @@ public sealed class PressTracker(Action<KeyBinding, bool> changed)
     {
         if (!change.Down)
         {
-            foreach (var one in _combinations) if (one.By?.Same(change.Input) == true) Release(one, now);
+            foreach (var one in _combinations) if (one.By is { } by && (by.Same(change.Input) || one.First.Button.Same(change.Input))) Release(one, now);
             return;
         }
         // Decided for all of them before the first is pressed.
@@ -95,12 +96,12 @@ public sealed class PressTracker(Action<KeyBinding, bool> changed)
         {
             if (one.By is { } by)
             {
-                if (held(by))
+                if (held(by) && held(one.First.Button))
                 {
-                    one.SeenAt = now;
+                    one.MissingSince = null;
                     if (!one.Second && !one.LongTaken && one.Long.Length > 0 && now - one.PressedAt >= _timings.LongMilliseconds) { one.LongTaken = true; Tell(one.Long, true); }
                 }
-                else if (now - one.SeenAt >= LostMilliseconds) Drop(one);
+                else if (now - (one.MissingSince ??= now) >= LostMilliseconds) Drop(one);
             }
             else EndOfDouble(one, now);
             if (one.PulseFrom is { } from && now - from >= PulseMilliseconds) EndPulse(one);
@@ -118,7 +119,7 @@ public sealed class PressTracker(Action<KeyBinding, bool> changed)
     private void Press(Combination one, BindingInput by, long now)
     {
         EndOfDouble(one, now);
-        one.By = by; one.PressedAt = one.SeenAt = now; one.LongTaken = false;
+        one.By = by; one.PressedAt = now; one.MissingSince = null; one.LongTaken = false;
         (one.Second, one.CanDouble) = (one.CanDouble, false);
         if (one.Second) Tell(one.Double, true); else if (!one.Waits) Tell(one.Normal, true);
     }

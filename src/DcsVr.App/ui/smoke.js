@@ -814,7 +814,7 @@ window.runWebSmoke = async function(userGuide) {
       const pressAs = kind => { $('comboPress').value = kind; $('comboPress').dispatchEvent(new Event('change',{bubbles:true})); }, pressTime = ms => { $('comboTime').value = String(ms); $('comboTime').dispatchEvent(new Event('change',{bubbles:true})); };
       await choose15('engineToggleKey'); const short = combo.press === 'Normal' && $('comboTimeLine').hidden; pressAs('Long'); const from = $('comboTime').value; pressTime(100); $('comboSave').click();
       check('A long press has its time, and one out of range is refused',short && from === '500' && dialog.open && say() === 'The time of a long press is 200 to 2000 ms.');
-      pressTime(700); $('comboSave').click(); await until(() => !dialog.open); check('The key says that it is a long press',key.textContent === 'Button 15 (long press)');
+      pressTime(700); $('comboSave').click(); await until(() => !dialog.open); check('The key says that it is a long press',key.textContent === 'Button 15 (long press, 700 ms)');
       await choose15('neuralToggleKey'); const normalFree = say(); pressAs('Long'); const longTaken = say(); pressAs('Double'); const doubleFree = say(), within = $('comboTime').value; $('comboCancel').click();
       check('The same button is free for another kind of press, and taken for the same one',!normalFree.includes('already used') && longTaken.includes('already used by the Engine Optimizations key') && doubleFree === '' && within === '300');
       $('combo-engineToggleKey').click(); await until(() => combo.devices.length === 2); check('Opened again it is a long press with its time',combo.press === 'Long' && $('comboTime').value === '700'); pressTime(500); $('comboSave').click(); await until(() => !dialog.open);

@@ -615,7 +615,7 @@ Launch DCS sets DCS's **Speaker layout** to **Stereo** while it is on. Don't use
 
 **Bind & Sound** beside a key assigns it. While this page is open, a key or combination lights up when you hold it, so you can check it without DCS. This shows that DCS Control reads it, not that DCS answered. A key alone needs Ctrl, Alt or Shift, except F-keys, Pause, Scroll Lock, Insert, Home, End, Page Up and Page Down. A combination DCS uses by default is accepted with a note. Ctrl+Alt with F8 to F12, Page Up or Page Down is reserved.
 
-**Bind & Sound** takes one key or button, or up to four joystick buttons, hat directions and keys held together, from one device or several. It works when the last one goes down, in any order, but not while another of Ctrl, Alt and Shift is held.
+**Bind & Sound** takes one key or button, or up to four joystick buttons, hat directions and keys held together, from one device or several. It works when the last one goes down, in any order, but not while another of Ctrl, Alt and Shift is held. If one of its buttons also has a function alone, press the one at the end of the list last.
 
 - **Record all together**: hold everything, then let go.
 - **Record last only**: the same, but only what you pressed last is kept. For a controller whose own modifier already changes the button.

@@ -87,7 +87,7 @@ public static class BindingsRuntime
         IReadOnlyList<KeyBinding> bindings = []; var timings = new PressTimings();
         static string NameOf(KeyBinding binding) => BridgeAction.Find(binding.Action)?.Name ?? HeadViewAction.Find(binding.Action)!.Name;
         // Told of every change on the reader's thread; other combinations come from this one.
-        PressTracker? tracker = null; var tracking = new Lock();
+        PressTracker? tracker = null; var tracking = new Lock(); IReadOnlyList<InputDevice> connected = [];
         DateTime written = default;
         void Reload()
         {
@@ -98,7 +98,7 @@ public static class BindingsRuntime
                 if (applied() is not { } profile) { Log("The applied profile cannot be read."); return; }
                 var all = BindingsFile.Load(file);
                 bindings = [.. all.ActiveIn(profile), .. all.HeadView ?? []]; timings = all.Timings;
-                lock (tracking) tracker?.Set(bindings, timings);
+                lock (tracking) tracker?.Set(BindingMatcher.OnConnected(bindings, connected), timings);
                 foreach (var binding in bindings) Log($"  {NameOf(binding)}: {binding} -> {(HeadViewAction.Find(binding.Action) is null ? binding.Bridge.ToString() : "head view")}");
                 if (bindings.Count == 0) Log("  The applied profile uses no combination.");
                 else if (bindings.Any(b => b.Press != PressKind.Normal)) Log($"  A long press takes {timings.LongMilliseconds} ms, a double press at most {timings.DoubleMilliseconds} ms between its two.");
@@ -132,6 +132,14 @@ public static class BindingsRuntime
             if (down) presses.TryAdd(binding); // one of the head view only for the log, which this thread never waits for
         });
         lock (tracking) tracker.Set(bindings, timings);
+        reader.DevicesListed += devices =>
+        {
+            lock (tracking)
+            {
+                connected = devices; var now = BindingMatcher.OnConnected(tracker.Bindings, devices);
+                if (!ReferenceEquals(now, tracker.Bindings)) tracker.Set(now, timings);
+            }
+        };
         reader.Changed += change => { lock (tracking) tracker.Apply(change, reader.Completed(tracker.Bindings, change), Environment.TickCount64); };
         reader.Polled += () =>
         {
