@@ -64,7 +64,6 @@ static void PlantDecoyCompiler() {
 
 // Check 6: which of t0-t7 are bound at each Dispatch, one bit per slot.
 static std::vector<UINT> g_boundAtDispatch;
-static void(STDMETHODCALLTYPE* g_dispatch)(ID3D11DeviceContext*, UINT, UINT, UINT) = nullptr;
 static void STDMETHODCALLTYPE RecordDispatch(ID3D11DeviceContext* c, UINT x, UINT y, UINT z) {
     ID3D11ShaderResourceView* v[8] = {};
     c->CSGetShaderResources(0, 8, v);
@@ -72,16 +71,46 @@ static void STDMETHODCALLTYPE RecordDispatch(ID3D11DeviceContext* c, UINT x, UIN
     for (UINT i = 0; i < 8; ++i)
         if (v[i]) bits |= 1u << i, v[i]->Release();
     g_boundAtDispatch.push_back(bits);
-    g_dispatch(c, x, y, z);
+    c->Dispatch(x, y, z);
 }
-static void SwapDispatch(ID3D11DeviceContext* c, void* to, void** old) {
-    void** slot = *reinterpret_cast<void***>(c) + 41;  // ID3D11DeviceContext::Dispatch
-    DWORD prot = 0;
-    VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &prot);
-    if (old) *old = *slot;
-    *slot = to;
-    VirtualProtect(slot, sizeof(void*), prot, &prot);
-}
+// A context in front of the real one that hands every method on, Dispatch through RecordDispatch. Not a hook in the real
+// one's method table: some Windows versions rewrite that table while state is set, and the hook is then never called.
+class RecordingContext {
+public:
+    explicit RecordingContext(ID3D11DeviceContext* real) : m_real(real) {
+        // Per method, with this object in rcx: mov rcx,[rcx+8] (m_real); then mov rax,[rcx]; jmp [rax+slot*8], or for
+        // Dispatch mov rax,RecordDispatch; jmp rax.
+        m_code = static_cast<BYTE*>(VirtualAlloc(nullptr, kMethods * kStub, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        if (!m_code) return;
+        for (UINT i = 0; i < kMethods; ++i) {
+            BYTE* p = m_code + i * kStub;
+            m_methods[i] = p;
+            const BYTE self[] = {0x48, 0x8B, 0x49, 0x08}, next[] = {0x48, 0x8B, 0x01, 0xFF, 0xA0};
+            memcpy(p, self, sizeof(self)), p += sizeof(self);
+            if (i == kDispatch) {
+                const auto to = reinterpret_cast<UINT64>(&RecordDispatch);
+                p[0] = 0x48, p[1] = 0xB8, memcpy(p + 2, &to, sizeof(to)), p[10] = 0xFF, p[11] = 0xE0;
+            } else {
+                const UINT offset = i * sizeof(void*);
+                memcpy(p, next, sizeof(next)), memcpy(p + sizeof(next), &offset, sizeof(offset));
+            }
+        }
+        DWORD before = 0;
+        VirtualProtect(m_code, kMethods * kStub, PAGE_EXECUTE_READ, &before);
+        FlushInstructionCache(GetCurrentProcess(), m_code, kMethods * kStub);
+    }
+    ~RecordingContext() { if (m_code) VirtualFree(m_code, 0, MEM_RELEASE); }
+    RecordingContext(const RecordingContext&) = delete;
+    RecordingContext& operator=(const RecordingContext&) = delete;
+    ID3D11DeviceContext* Get() { return m_code ? reinterpret_cast<ID3D11DeviceContext*>(this) : nullptr; }
+
+private:
+    static constexpr UINT kMethods = 115, kDispatch = 41, kStub = 16;  // ID3D11DeviceContext has 115 methods
+    void** m_table = m_methods;    // first: what the caller takes for the method table
+    ID3D11DeviceContext* m_real;   // second: the stubs read it at +8
+    void* m_methods[kMethods] = {};
+    BYTE* m_code = nullptr;
+};
 
 int main() {
     PlantDecoyCompiler();
@@ -209,11 +238,11 @@ int main() {
     imp.SetDevice(dev.Get());
     imp.SetWanted(DepthImport::WantedThreeViews);
     ThreeViews pass;
-    auto run = [&](bool flag) -> ID3D11ShaderResourceView* {
+    auto run = [&](bool flag, ID3D11DeviceContext* through = nullptr) -> ID3D11ShaderResourceView* {
         DcsVrDepthView a = desc(0, camL, dL.Get(), false), b = desc(1, camR, dR.Get(), flag);
         imp.Push(&a), imp.Push(&b);
         pass.BeginFrame(imp);
-        return pass.Fill(dev.Get(), ctx.Get(), sL.Get(), sR.Get(), W, H, samp.Get());
+        return pass.Fill(dev.Get(), through ? through : ctx.Get(), sL.Get(), sR.Get(), W, H, samp.Get());
     };
     ID3D11ShaderResourceView* out = run(true);
     Check(out != nullptr, "the frame with both pushes and the flag is filled");
@@ -321,9 +350,8 @@ int main() {
         ID3D11ShaderResourceView* left[8];  // what a pass before it left in the slots
         for (auto*& v : left) v = sL.Get();
         ctx->CSSetShaderResources(0, 8, left);
-        SwapDispatch(ctx.Get(), reinterpret_cast<void*>(&RecordDispatch), reinterpret_cast<void**>(&g_dispatch));
-        run(true);
-        SwapDispatch(ctx.Get(), reinterpret_cast<void*>(g_dispatch), nullptr);
+        RecordingContext recording(ctx.Get());
+        run(true, recording.Get());
         char text[160];
         snprintf(text, sizeof(text), "the splat has only the left depth (t2) bound, the fill all eight views (bound: %02x, %02x)",
                  g_boundAtDispatch.empty() ? 0u : g_boundAtDispatch[0], g_boundAtDispatch.size() < 2 ? 0u : g_boundAtDispatch[1]);
