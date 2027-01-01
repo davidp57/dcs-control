@@ -24,7 +24,14 @@ New-Item -ItemType Directory -Path $results -Force | Out-Null
 $failedList = Join-Path $results 'last-failed.txt'
 Remove-Item -LiteralPath $failedList -Force -ErrorAction SilentlyContinue
 $log = Join-Path $results 'run.log'
-$run = Start-Process -FilePath $program -ArgumentList "`"$root`"" -WorkingDirectory $root -LoadUserProfile -PassThru -Wait `
+# Start-Process hands on this account's environment: these would name the administrator's folders. Windows makes the new
+# user's with the profile it loads.
+$userFolder = Join-Path (Split-Path -Parent $env:USERPROFILE) $User
+$environment = @{
+    USERNAME = $User; USERPROFILE = $userFolder; HOMEPATH = $userFolder.Substring(2)
+    APPDATA = "$userFolder\AppData\Roaming"; LOCALAPPDATA = "$userFolder\AppData\Local"; TEMP = "$userFolder\AppData\Local\Temp"; TMP = "$userFolder\AppData\Local\Temp"
+}
+$run = Start-Process -Environment $environment -FilePath $program -ArgumentList "`"$root`"" -WorkingDirectory $root -LoadUserProfile -PassThru -Wait `
     -Credential ([pscredential]::new($User, $password)) -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 Get-Content -LiteralPath $log, "$log.err"
 if (-not (Test-Path -LiteralPath $failedList)) { throw "The tests ended without a result (exit $($run.ExitCode))." }
