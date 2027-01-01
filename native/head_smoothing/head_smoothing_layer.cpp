@@ -25,6 +25,7 @@
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include <openxr/openxr.h>
 #include <openxr/openxr_loader_negotiation.h>
@@ -57,6 +58,8 @@ struct Next {
     PFN_xrLocateViews locate_views{};
     PFN_xrLocateSpace locate_space{};
     PFN_xrLocateSpaces locate_spaces{};
+    PFN_xrCreateAction create_action{};
+    PFN_xrLocateHandJointsEXT locate_hand_joints{};
     PFN_xrLocateSpaces locate_spaces_khr{};  // the same function under its extension's name
 } next;
 
@@ -104,11 +107,13 @@ int live_instances{};
 XrSession session{};
 XrSpace head_space{}, local_space{};                 // the layer's own VIEW and LOCAL, unknown to the layers above
 std::unordered_map<XrSpace, Pose> view_spaces;       // theirs, with the offset each was made with
-std::unordered_map<XrSpace, XrAction> action_spaces;
-std::unordered_set<XrAction> gaze_actions;           // bound to the OpenXR eye gaze
+struct ActionSpace { XrAction action{}; bool any{}, eyes{}; };  // made for no one input in particular, or for the eyes'
+std::unordered_map<XrSpace, ActionSpace> action_spaces;
+std::unordered_set<XrAction> gaze_actions, other_actions;  // suggested for the OpenXR eye gaze; for a controller
 HeadFilter filter;
 Settings settings;
 Key key;
+XrPath eyes_path{};
 bool key_off{}, key_down{};
 ULONGLONG key_at{}, off_since{};
 struct Window {  // one line in the log now and then
@@ -315,7 +320,9 @@ bool head_at(XrTime time, Pose& out) {
 struct Tie { enum Kind { none, view, gaze } kind{none}; Pose offset; };
 Tie tie_locked(XrSpace space) {
     if (const auto v = view_spaces.find(space); v != view_spaces.end()) return {Tie::view, v->second};
-    if (const auto a = action_spaces.find(space); a != action_spaces.end() && gaze_actions.count(a->second)) return {Tie::gaze, {}};
+    // One action can serve the eyes and a controller: such a space is the eyes' only when it was made for them.
+    if (const auto a = action_spaces.find(space); a != action_spaces.end() && gaze_actions.count(a->second.action) &&
+        (a->second.eyes || (a->second.any && !other_actions.count(a->second.action)))) return {Tie::gaze, {}};
     return {};
 }
 // Where something tied to the head is in it, as the runtime says: filtering never changes this.
@@ -400,6 +407,28 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_LocateSpacesKHR(XrSession asked, const XrSpa
     return locate_spaces(next.locate_spaces_khr, asked, info, out);
 }
 
+// Hands the runtime itself tracks, asked for relative to the head: from the real head to the filtered one.
+XRAPI_ATTR XrResult XRAPI_CALL hook_LocateHandJointsEXT(XrHandTrackerEXT tracker, const XrHandJointsLocateInfoEXT* info, XrHandJointLocationsEXT* out) {
+    const XrResult result = next.locate_hand_joints(tracker, info, out);
+    if (XR_FAILED(result) || !out->isActive) return result;
+    Tie tie;
+    XrSpace own_head{}, own_local{};
+    {
+        std::lock_guard lock(mutex);
+        if (session == XR_NULL_HANDLE) return result;
+        tie = tie_locked(info->baseSpace);
+        own_head = head_space;
+        own_local = local_space;
+    }
+    Pose head, tied, real;
+    if (tie.kind == Tie::none || !head_at(info->time, head) || !in_head(tie, info->baseSpace, own_head, info->time, tied) ||
+        !real_pose(info->baseSpace, own_local, info->time, real)) return result;
+    const Pose moved = inverse(head * tied) * real;
+    for (std::uint32_t i = 0; i < out->jointCount; ++i)
+        if ((out->jointLocations[i].locationFlags & kLocated) == kLocated) out->jointLocations[i].pose = to_xr(moved * from_xr(out->jointLocations[i].pose));
+    return result;
+}
+
 XRAPI_ATTR XrResult XRAPI_CALL hook_PollEvent(XrInstance instance, XrEventDataBuffer* event) {
     const XrResult result = next.poll_event(instance, event);
     if (result == XR_SUCCESS && event->type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING) {
@@ -424,12 +453,21 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_CreateReferenceSpace(XrSession asked, const 
     }
     return result;
 }
+XRAPI_ATTR XrResult XRAPI_CALL hook_CreateAction(XrActionSet set, const XrActionCreateInfo* info, XrAction* action) {
+    const XrResult result = next.create_action(set, info, action);
+    if (XR_SUCCEEDED(result)) {  // a handle the runtime uses again says nothing about the new action
+        std::lock_guard lock(mutex);
+        gaze_actions.erase(*action);
+        other_actions.erase(*action);
+    }
+    return result;
+}
 XRAPI_ATTR XrResult XRAPI_CALL hook_CreateActionSpace(XrSession asked, const XrActionSpaceCreateInfo* info, XrSpace* space) {
     const XrResult result = next.create_action_space(asked, info, space);
     if (XR_SUCCEEDED(result)) {
         std::lock_guard lock(mutex);
         view_spaces.erase(*space);
-        if (asked == session) action_spaces[*space] = info->action;
+        if (asked == session) action_spaces[*space] = {info->action, info->subactionPath == XR_NULL_PATH, eyes_path != XR_NULL_PATH && info->subactionPath == eyes_path};
     }
     return result;
 }
@@ -444,9 +482,10 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_DestroySpace(XrSpace space) {
 XRAPI_ATTR XrResult XRAPI_CALL hook_SuggestInteractionProfileBindings(XrInstance instance, const XrInteractionProfileSuggestedBinding* suggested) {
     const XrResult result = next.suggest_bindings(instance, suggested);
     XrPath gaze{};
-    if (XR_SUCCEEDED(result) && next.string_to_path && XR_SUCCEEDED(next.string_to_path(instance, gaze_profile, &gaze)) && suggested->interactionProfile == gaze) {
+    if (XR_SUCCEEDED(result) && next.string_to_path && XR_SUCCEEDED(next.string_to_path(instance, gaze_profile, &gaze))) {
         std::lock_guard lock(mutex);
-        for (std::uint32_t i = 0; i < suggested->countSuggestedBindings; ++i) gaze_actions.insert(suggested->suggestedBindings[i].action);
+        auto& actions = suggested->interactionProfile == gaze ? gaze_actions : other_actions;
+        for (std::uint32_t i = 0; i < suggested->countSuggestedBindings; ++i) actions.insert(suggested->suggestedBindings[i].action);
     }
     return result;
 }
@@ -512,6 +551,7 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_DestroyInstance(XrInstance instance) {
         if (last) {
             forget_session_locked();
             gaze_actions.clear();
+            other_actions.clear();
         }
     }
     if (last) stop_worker();
@@ -522,34 +562,80 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_DestroyInstance(XrInstance instance) {
 // XR_KHR_D3D12_enable, which frame generation in DCS runs on, only when it is told the runtime has it. Without this layer
 // the runtime itself answers. It is loaded already (the loader loads it before any layer), and its one export gives its
 // functions, as the loader gets them.
-PFN_xrGetInstanceProcAddr runtime_functions() {
+struct Loaded { PFN_xrGetInstanceProcAddr runtime{}; bool bridge{}; };
+Loaded loaded_modules() {
+    Loaded found;
     std::array<HMODULE, 1024> modules{};
     DWORD bytes{};
-    if (!K32EnumProcessModules(GetCurrentProcess(), modules.data(), static_cast<DWORD>(sizeof modules), &bytes)) return nullptr;
+    if (!K32EnumProcessModules(GetCurrentProcess(), modules.data(), static_cast<DWORD>(sizeof modules), &bytes)) return found;
     const std::size_t count = (std::min)(modules.size(), static_cast<std::size_t>(bytes / sizeof(HMODULE)));
     for (std::size_t i = 0; i < count; ++i) {
+        wchar_t path[MAX_PATH]{};
+        GetModuleFileNameW(modules[i], path, MAX_PATH);
+        std::wstring name = path;
+        name.erase(0, name.find_last_of(L"\\/") + 1);
+        for (wchar_t& c : name) c = c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c + 32) : c;
+        // The names DeploymentPlanner knows the bridge by.
+        if (name.find(L"eye_trackers") != std::wstring::npos || name.find(L"eyetrackers") != std::wstring::npos) found.bridge = true;
         const auto negotiate = reinterpret_cast<PFN_xrNegotiateLoaderRuntimeInterface>(
             reinterpret_cast<void*>(GetProcAddress(modules[i], "xrNegotiateLoaderRuntimeInterface")));
-        if (!negotiate) continue;
+        if (!negotiate || found.runtime) continue;
         XrNegotiateLoaderInfo loader{XR_LOADER_INTERFACE_STRUCT_LOADER_INFO, XR_LOADER_INFO_STRUCT_VERSION, sizeof(XrNegotiateLoaderInfo),
             1, XR_CURRENT_LOADER_RUNTIME_VERSION, XR_MAKE_VERSION(1, 0, 0), XR_MAKE_VERSION(1, 0x3ff, 0xfff)};
         XrNegotiateRuntimeRequest request{};
         request.structType = XR_LOADER_INTERFACE_STRUCT_RUNTIME_REQUEST;
         request.structVersion = XR_RUNTIME_INFO_STRUCT_VERSION;
         request.structSize = sizeof request;
-        if (negotiate(&loader, &request) == XR_SUCCESS && request.getInstanceProcAddr) return request.getInstanceProcAddr;
+        if (negotiate(&loader, &request) == XR_SUCCESS) found.runtime = request.getInstanceProcAddr;
     }
-    return nullptr;
+    return found;
+}
+
+// The runtime's list, and the eye gaze when the bridge below gives it: a layer above that does not find it in the list
+// takes the headset for one without eye tracking.
+std::atomic<PFN_xrEnumerateInstanceExtensionProperties> runtime_extensions{};
+XRAPI_ATTR XrResult XRAPI_CALL extensions_with_gaze(const char* layer, std::uint32_t capacity, std::uint32_t* count, XrExtensionProperties* properties) {
+    const auto below = runtime_extensions.load();
+    if (layer || !count) return below(layer, capacity, count, properties);
+    std::uint32_t size{};
+    XrResult result = below(nullptr, 0, &size, nullptr);
+    if (XR_FAILED(result)) return result;
+    std::vector<XrExtensionProperties> all(size, XrExtensionProperties{XR_TYPE_EXTENSION_PROPERTIES});
+    if (size && XR_FAILED(result = below(nullptr, size, &size, all.data()))) return result;
+    all.resize(size);
+    const auto is_gaze = [](const XrExtensionProperties& e) { return std::strcmp(e.extensionName, XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME) == 0; };
+    if (std::none_of(all.begin(), all.end(), is_gaze)) {
+        XrExtensionProperties gaze{XR_TYPE_EXTENSION_PROPERTIES};
+        std::memcpy(gaze.extensionName, XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME, sizeof XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME);
+        gaze.extensionVersion = XR_EXT_eye_gaze_interaction_SPEC_VERSION;
+        all.push_back(gaze);
+    }
+    *count = static_cast<std::uint32_t>(all.size());
+    if (capacity == 0) return XR_SUCCESS;
+    if (capacity < all.size()) return XR_ERROR_SIZE_INSUFFICIENT;
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        std::memcpy(properties[i].extensionName, all[i].extensionName, sizeof all[i].extensionName);
+        properties[i].extensionVersion = all[i].extensionVersion;
+    }
+    return XR_SUCCESS;
 }
 
 XRAPI_ATTR XrResult XRAPI_CALL hook_GetInstanceProcAddr(XrInstance instance, const char* name, PFN_xrVoidFunction* function) {
-    if (next.get == nullptr) {
+    // Without an instance, never what an earlier one had below it: that may be gone.
+    if (instance == XR_NULL_HANDLE || next.get == nullptr) {
         if (!function) return XR_ERROR_VALIDATION_FAILURE;
         *function = nullptr;
         if (instance != XR_NULL_HANDLE || !name || std::strcmp(name, "xrEnumerateInstanceExtensionProperties") != 0) return XR_ERROR_FUNCTION_UNSUPPORTED;
-        const PFN_xrGetInstanceProcAddr runtime = runtime_functions();
-        log("asked for the runtime's extensions before the instance: %s", runtime ? "the runtime answers" : "no runtime found, no answer");
-        return runtime ? runtime(instance, name, function) : XR_ERROR_FUNCTION_UNSUPPORTED;
+        const Loaded loaded = loaded_modules();
+        log("asked for the runtime's extensions without an instance: %s%s", loaded.runtime ? "the runtime answers" : "no runtime found, no answer",
+            loaded.runtime && loaded.bridge ? ", with the eye gaze of the eye-tracker bridge" : "");
+        if (!loaded.runtime) return XR_ERROR_FUNCTION_UNSUPPORTED;
+        const XrResult result = loaded.runtime(instance, name, function);
+        if (XR_SUCCEEDED(result) && *function && loaded.bridge) {
+            runtime_extensions.store(reinterpret_cast<PFN_xrEnumerateInstanceExtensionProperties>(*function));
+            *function = reinterpret_cast<PFN_xrVoidFunction>(extensions_with_gaze);
+        }
+        return result;
     }
     const XrResult result = next.get(instance, name, function);
     if (XR_FAILED(result) || !name || !function || !*function) return result;
@@ -561,6 +647,8 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_GetInstanceProcAddr(XrInstance instance, con
     DCSVR_ANSWER("xrCreateSession", create_session, hook_CreateSession);
     DCSVR_ANSWER("xrDestroySession", destroy_session, hook_DestroySession);
     DCSVR_ANSWER("xrCreateReferenceSpace", create_reference_space, hook_CreateReferenceSpace);
+    DCSVR_ANSWER("xrCreateAction", create_action, hook_CreateAction);
+    DCSVR_ANSWER("xrLocateHandJointsEXT", locate_hand_joints, hook_LocateHandJointsEXT);
     DCSVR_ANSWER("xrCreateActionSpace", create_action_space, hook_CreateActionSpace);
     DCSVR_ANSWER("xrDestroySpace", destroy_space, hook_DestroySpace);
     DCSVR_ANSWER("xrSuggestInteractionProfileBindings", suggest_bindings, hook_SuggestInteractionProfileBindings);
@@ -600,6 +688,8 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_CreateApiLayerInstance(const XrInstanceCreat
     load("xrCreateSession", found.create_session);
     load("xrDestroySession", found.destroy_session);
     load("xrCreateReferenceSpace", found.create_reference_space);
+    load("xrCreateAction", found.create_action);
+    load("xrLocateHandJointsEXT", found.locate_hand_joints);
     load("xrCreateActionSpace", found.create_action_space);
     load("xrDestroySpace", found.destroy_space);
     load("xrSuggestInteractionProfileBindings", found.suggest_bindings);
@@ -612,6 +702,8 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_CreateApiLayerInstance(const XrInstanceCreat
     // Without the functions every answer needs there is no smoothing: the session hook is left out, so none ever starts.
     if (!found.create_reference_space || !found.destroy_space || !found.locate_views || !found.locate_space) found.create_session = nullptr;
     next = found;
+    XrPath eyes{};
+    if (found.string_to_path && XR_FAILED(found.string_to_path(*instance, "/user/eyes_ext", &eyes))) eyes = XR_NULL_PATH;
     std::string text;
     FILETIME time{};
     const bool file = read_ini(text, time);
@@ -625,6 +717,7 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_CreateApiLayerInstance(const XrInstanceCreat
         std::lock_guard pending_lock(pending_mutex);
         pending.reset();
     }
+    eyes_path = eyes;
     key_off = key_down = false;
     check_schedule.reset();
     read_key_locked();

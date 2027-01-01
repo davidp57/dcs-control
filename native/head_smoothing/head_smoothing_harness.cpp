@@ -127,6 +127,19 @@ XrResult XRAPI_CALL rt_CreateActionSpace(XrSession, const XrActionSpaceCreateInf
     runtime.spaces[*space = handle<XrSpace>()] = {runtime.actions[info->action], {}};
     return XR_SUCCESS;
 }
+XrResult XRAPI_CALL rt_CreateAction(XrActionSet, const XrActionCreateInfo*, XrAction* action) {
+    if (*action == XR_NULL_HANDLE) *action = handle<XrAction>();  // else the test says which handle is used again
+    return XR_SUCCESS;
+}
+XrResult XRAPI_CALL rt_LocateHandJointsEXT(XrHandTrackerEXT, const XrHandJointsLocateInfoEXT* info, XrHandJointLocationsEXT* out) {
+    std::lock_guard lock(runtime.mutex);
+    out->isActive = XR_TRUE;
+    for (std::uint32_t i = 0; i < out->jointCount; ++i) {
+        out->jointLocations[i].pose = to_xr(inverse(in_local(runtime.spaces[info->baseSpace], head_now(info->time))) * kHand);
+        out->jointLocations[i].locationFlags = XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_POSITION_VALID_BIT;
+    }
+    return XR_SUCCESS;
+}
 XrResult XRAPI_CALL rt_DestroySpace(XrSpace space) {
     std::lock_guard lock(runtime.mutex);
     return runtime.spaces.erase(space) ? XR_SUCCESS : XR_ERROR_HANDLE_INVALID;
@@ -158,7 +171,7 @@ XrResult XRAPI_CALL rt_EnumerateInstanceExtensionProperties(const char*, std::ui
 XrResult XRAPI_CALL rt_GetInstanceProcAddr(XrInstance instance, const char* name, PFN_xrVoidFunction* function) {
     static const std::map<std::string, PFN_xrVoidFunction> all{
 #define RT(fn) {"xr" #fn, reinterpret_cast<PFN_xrVoidFunction>(rt_##fn)}
-        RT(LocateSpace), RT(LocateSpaces), RT(LocateViews), RT(CreateReferenceSpace), RT(CreateActionSpace), RT(DestroySpace), RT(StringToPath),
+        RT(LocateSpace), RT(LocateSpaces), RT(LocateViews), RT(CreateReferenceSpace), RT(CreateActionSpace), RT(CreateAction), RT(LocateHandJointsEXT), RT(DestroySpace), RT(StringToPath),
         RT(SuggestInteractionProfileBindings), RT(PollEvent), RT(EndFrame), RT(CreateSession), RT(DestroySession), RT(DestroyInstance),
         RT(EnumerateInstanceExtensionProperties)
 #undef RT
@@ -168,6 +181,10 @@ XrResult XRAPI_CALL rt_GetInstanceProcAddr(XrInstance instance, const char* name
     if (found == all.end() || (instance == XR_NULL_HANDLE && found->first != "xrEnumerateInstanceExtensionProperties")) return XR_ERROR_FUNCTION_UNSUPPORTED;
     *function = found->second;
     return XR_SUCCESS;
+}
+bool first_is_gone{};
+XrResult XRAPI_CALL below_GetInstanceProcAddr(XrInstance instance, const char* name, PFN_xrVoidFunction* function) {
+    return first_is_gone ? XR_ERROR_HANDLE_INVALID : rt_GetInstanceProcAddr(instance, name, function);
 }
 XrResult XRAPI_CALL rt_CreateApiLayerInstance(const XrInstanceCreateInfo*, const XrApiLayerCreateInfo*, XrInstance* instance) {
     *instance = handle<XrInstance>();
@@ -250,7 +267,7 @@ struct Flight {
         below.structType = XR_LOADER_INTERFACE_STRUCT_API_LAYER_NEXT_INFO;
         below.structVersion = XR_API_LAYER_NEXT_INFO_STRUCT_VERSION;
         below.structSize = sizeof below;
-        below.nextGetInstanceProcAddr = rt_GetInstanceProcAddr;
+        below.nextGetInstanceProcAddr = below_GetInstanceProcAddr;
         below.nextCreateApiLayerInstance = rt_CreateApiLayerInstance;
         XrApiLayerCreateInfo chain{};
         chain.structType = XR_LOADER_INTERFACE_STRUCT_API_LAYER_CREATE_INFO;
@@ -322,6 +339,23 @@ void before_the_instance(const fs::path& dll, const fs::path& work) {
     check(f.get(XR_NULL_HANDLE, "xrCreateInstance", &function) == XR_ERROR_FUNCTION_UNSUPPORTED && !function, "nothing else is");
     f.start();
     f.finish();
+}
+
+// A second instance while the DLL is still loaded: what was below the first one may be gone.
+void second_instance(const fs::path& dll, const fs::path& work) {
+    Flight f(dll, work, "second instance", kOn);
+    f.start();
+    const HMODULE held = LoadLibraryW((f.folder / dll.filename()).c_str());
+    f.finish();
+    first_is_gone = true;
+    PFN_xrVoidFunction function{};
+    check(f.get(XR_NULL_HANDLE, "xrEnumerateInstanceExtensionProperties", &function) == XR_SUCCESS && function, "between two instances the runtime answers, not what was below the first");
+    first_is_gone = false;
+    f.start();
+    f.fly(20);
+    check(degrees(f.pose(f.view, f.local, f.now), runtime.head(f.now)) > 1e-3f, "the second one smooths too");
+    f.finish();
+    FreeLibrary(held);
 }
 
 void pass_through(const fs::path& dll, const fs::path& work) {
@@ -400,6 +434,96 @@ void one_head(const fs::path& dll, const fs::path& work) {
     check(gaze, "the gaze relative to the head is the runtime's, and moves with the filtered head elsewhere");
     check(hand, "a hand is where it was, seen from the filtered head");
     check(together, "xrLocateSpaces answers as xrLocateSpace");
+    f.finish();
+}
+
+// The bridge gives the eye gaze, which the runtime's own list does not have.
+void eye_tracker_bridge(const fs::path& dll, const fs::path& work) {
+    Flight f(dll, work, "eye-tracker bridge", kOn);
+    const fs::path file = f.folder / "XR_APILAYER_mbucchia_eye_trackers.dll";
+    fs::copy_file(dll, file);
+    const HMODULE bridge = LoadLibraryW(file.c_str());
+    PFN_xrVoidFunction function{};
+    check(bridge && f.get(XR_NULL_HANDLE, "xrEnumerateInstanceExtensionProperties", &function) == XR_SUCCESS && function, "the extension list is given with a bridge loaded");
+    const auto enumerate = reinterpret_cast<PFN_xrEnumerateInstanceExtensionProperties>(function);
+    std::uint32_t count{};
+    std::array<XrExtensionProperties, 2> list;
+    list.fill({XR_TYPE_EXTENSION_PROPERTIES});
+    check(enumerate(nullptr, 0, &count, nullptr) == XR_SUCCESS && count == 2 && enumerate(nullptr, 1, &count, list.data()) == XR_ERROR_SIZE_INSUFFICIENT &&
+        enumerate(nullptr, 2, &count, list.data()) == XR_SUCCESS && std::strcmp(list[0].extensionName, "XR_KHR_D3D12_enable") == 0 &&
+        std::strcmp(list[1].extensionName, XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME) == 0, "the runtime's, and the bridge's eye gaze");
+    FreeLibrary(bridge);
+    f.start();
+    f.finish();
+}
+
+// What looks like the gaze, or is asked for relative to the head, but does not move with it.
+void hands(const fs::path& dll, const fs::path& work) {
+    Flight f(dll, work, "hands", kOn);
+    f.start();
+    f.fly(100);
+    const auto suggest = [&](XrAction act, const char* profile) {
+        const XrActionSuggestedBinding binding{act, 1};
+        XrInteractionProfileSuggestedBinding suggested{XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
+        rt_StringToPath(f.instance, profile, &suggested.interactionProfile);
+        suggested.countSuggestedBindings = 1;
+        suggested.suggestedBindings = &binding;
+        f.function<PFN_xrSuggestInteractionProfileBindings>("xrSuggestInteractionProfileBindings")(f.instance, &suggested);
+    };
+    const auto space_of = [&](XrAction act, const char* user) {
+        XrActionSpaceCreateInfo info{XR_TYPE_ACTION_SPACE_CREATE_INFO};
+        info.action = act;
+        if (user) rt_StringToPath(f.instance, user, &info.subactionPath);
+        info.poseInActionSpace.orientation.w = 1;
+        XrSpace space{};
+        f.function<PFN_xrCreateActionSpace>("xrCreateActionSpace")(f.session, &info, &space);
+        return space;
+    };
+    const auto create = [&](XrAction used_again) {
+        XrActionCreateInfo info{XR_TYPE_ACTION_CREATE_INFO};
+        f.function<PFN_xrCreateAction>("xrCreateAction")(handle<XrActionSet>(), &info, &used_again);
+        return used_again;
+    };
+    const char* const eyes = "/interaction_profiles/ext/eye_gaze_interaction";
+    const char* const controller = "/interaction_profiles/khr/simple_controller";
+    const auto head = [&] { return f.pose(f.view, f.local, f.now); };
+
+    const XrAction both = create(XR_NULL_HANDLE);
+    suggest(both, eyes);
+    suggest(both, controller);
+    runtime.actions[both] = Kind::hand;
+    const XrSpace left = space_of(both, "/user/hand/left"), any = space_of(both, nullptr);
+    runtime.actions[both] = Kind::gaze;
+    const XrSpace look = space_of(both, "/user/eyes_ext");
+    check(close(f.pose(left, f.local, f.now), kHand) && close(f.pose(any, f.local, f.now), kHand), "a controller that shares its action with the gaze stays where it is");
+    check(close(f.pose(look, f.local, f.now), head() * kGaze), "and the eyes' space of that action moves with the head");
+
+    const XrAction old = create(XR_NULL_HANDLE);
+    suggest(old, eyes);
+    create(old);
+    suggest(old, controller);
+    runtime.actions[old] = Kind::hand;
+    const XrSpace again = space_of(old, "/user/hand/left"), again_any = space_of(old, nullptr);
+    check(close(f.pose(again, f.local, f.now), kHand) && close(f.pose(again_any, f.local, f.now), kHand), "a hand whose action has the handle of an old gaze action too");
+
+    runtime.restless = false;
+    const auto joints = f.function<PFN_xrLocateHandJointsEXT>("xrLocateHandJointsEXT");
+    const auto joint = [&](XrSpace base) {
+        std::array<XrHandJointLocationEXT, 2> two{};
+        XrHandJointLocationsEXT out{XR_TYPE_HAND_JOINT_LOCATIONS_EXT};
+        out.jointCount = 2;
+        out.jointLocations = two.data();
+        XrHandJointsLocateInfoEXT info{XR_TYPE_HAND_JOINTS_LOCATE_INFO_EXT};
+        info.baseSpace = base;
+        info.time = f.now;
+        joints(XR_NULL_HANDLE, &info, &out);
+        return from_xr(two[1].pose);
+    };
+    f.fly(2);
+    check(degrees(head(), runtime.head(f.now)) > 5e-3f, "the filtered head is not the real one here");
+    check(close(joint(f.view), inverse(head()) * kHand) && close(joint(f.view_ahead), inverse(f.pose(f.view_ahead, f.local, f.now)) * kHand), "the joints of a hand are seen from the filtered head");
+    check(close(joint(f.local), kHand), "and in the room they are where they were");
+    for (const XrSpace space : {left, any, look, again, again_any}) f.function<PFN_xrDestroySpace>("xrDestroySpace")(space);
     f.finish();
 }
 
@@ -561,8 +685,11 @@ int wmain(int count, wchar_t** arguments) {
     if (count < 3) { std::printf("head_smoothing_harness <layer dll> <work dir>\n"); return 1; }
     const fs::path dll = fs::absolute(arguments[1]), work = fs::absolute(arguments[2]);
     before_the_instance(dll, work);
+    second_instance(dll, work);
+    eye_tracker_bridge(dll, work);
     pass_through(dll, work);
     one_head(dll, work);
+    hands(dll, work);
     end_frame(dll, work);
     starts_over(dll, work);
     settings_in_flight(dll, work);

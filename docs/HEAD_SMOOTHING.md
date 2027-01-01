@@ -12,7 +12,8 @@ eyes, never the quad views. Above Quad Views the focus view came loose from the 
 
 OFXR asks the layer below it for the runtime's extensions before any instance exists, and frame generation in DCS needs
 the answer (`XR_KHR_D3D12_enable`). A layer knows nothing below itself at that moment, so this one finds the loaded
-runtime by its export `xrNegotiateLoaderRuntimeInterface` and lets it answer. The log has a line for it.
+runtime by its export `xrNegotiateLoaderRuntimeInterface` and lets it answer, and adds the eye gaze when the
+eye-tracker bridge is loaded, which gives it. The log has a line for it.
 
 ## What it does
 
@@ -26,7 +27,15 @@ runtime by its export `xrNegotiateLoaderRuntimeInterface` and lets it answer. Th
 - **It starts over** at a recentre, a jump (more than 30° or 25 cm from one answer to the next), a pause of 0.25 s and a lost head.
 - **The gaze relative to the head** is the runtime's, and so are the eyes' places in the head.
 - **Off**, every call passes as it is and the runtime is asked nothing more.
+- **Hands** stay where they are in the room, also when their joints are asked for relative to the head.
 - Velocities (`XrSpaceVelocity`) stay the runtime's.
+
+## What it costs
+
+The filtered head is behind the real one while the head turns, 3.5° at 90°/s with the default settings. The runtime turns the
+picture to the real head, so that much can be missing at the leading edge of the view. Fast head-turn compensation in OFXR asks
+this layer for the head and does not see that part: with both on, it covers less than the strip. A higher `RotBeta` makes it
+smaller. Not seen in a flight yet.
 
 ## Settings
 
