@@ -47,9 +47,10 @@ Columns:
 5. [Cheeky: DLSS 5 and Foveated SR (CheekyFoveatedDLSS.ini)](#cheeky-dlss-5-and-foveated-sr)
 6. [Quad Views (settings.cfg)](#quad-views-settingscfg)
 7. [Pupil shift layer (PupilShift.ini)](#pupil-shift-layer-pupilshiftini)
-8. [App-only features](#app-only-features)
-9. [Removed](#removed)
-10. [Not in the integration branch](#not-in-the-integration-branch)
+8. [Head smoothing layer (HeadSmoothing.ini)](#head-smoothing-layer-headsmoothingini)
+9. [App-only features](#app-only-features)
+10. [Removed](#removed)
+11. [Not in the integration branch](#not-in-the-integration-branch)
 
 ---
 
@@ -460,6 +461,19 @@ NVIDIA DRS preset filter. It finds no DCS code: OpenXR, Quad Views' gaze export,
 | Depth boost rates and transition | [DepthBoost] UpMmPerS, DownMmPerS, SaccadeStepMm, RecoverMs, HoldMs, Transition, TransitionToggle, PredictMinDeg, PredictMaxStepMm, PredictDisparityDeg, PredictLeadFrames, PredictPollHz | app 5, 40, 4, 800, 500, gradual, 0:0, 8, 12, 0.4, 0.5, 500 | How fast the scale moves; predictive landing during saccades. | independent | yes | - | shipped |
 | NVIDIA DRS preset filter | [DlssPreset] IgnoreDriverPreset | app 1 with per-view DLSS presets or DLSS improvements | Hides the driver profile's forced DLSS preset from DLSS inside DCS (read-only, one nvapi64 export redirected). | independent | yes | - | shipped |
 | Head pose publisher | [HeadPose] Publish | app 1 with late head tracking | Publishes the head pose (`Local\DcsVrHeadPose_v1`) for 3D audio. | independent | yes | - | shipped |
+
+---
+
+## Head smoothing layer (HeadSmoothing.ini)
+
+The head smoothing OpenXR layer (`native/head_smoothing`, [HEAD_SMOOTHING.md](HEAD_SMOOTHING.md)). The defaults are the layer's own.
+
+| Lever (UI name) | Keys | Default | What it does | Finds DCS | 2.9.33 | Verdict | Status |
+|---|---|---|---|---|---|---|---|
+| Head smoothing | [HeadSmoothing] Enabled | 0 | Filters the head pose below every other layer, so what DCS fixes to the head does not shake. | independent | yes | - | dev-only: the app does not write it yet |
+| Rotation filter | [HeadSmoothing] RotMinCutoff, RotBeta | 1.0 Hz, 2.0 | How steady the head is at rest, and how little it lags in a fast turn. | independent | yes | - | dev-only: the app does not write it yet |
+| Position filter | [HeadSmoothing] PosEnabled, PosMinCutoff, PosBeta | 1, 0.5 Hz, 20.0 | The same for the position; off leaves it alone. | independent | yes | - | dev-only: the app does not write it yet |
+| Speed estimate | [HeadSmoothing] DCutoff | 1.0 Hz | How fast both filters notice a move. | independent | yes | - | dev-only: the app does not write it yet |
 
 ---
 
