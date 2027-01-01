@@ -91,6 +91,7 @@ DcsVr.Tests.LaunchNoticeTests.Register(Test, Require, root);
 DcsVr.Tests.OfxrSessionTests.Register(Test, Require, root);
 // Joystick and keyboard combinations (BindingsTests.cs).
 DcsVr.Tests.BindingsTests.Register(Test, Require, root, workspace);
+DcsVr.Tests.BindingsAcrossDevicesTests.Register(Test, Require, root, workspace);
 // The tests by area, one file each (what they share is in Suite.cs and SuiteFixtures.cs).
 DcsVr.Tests.FileTests.Register();
 DcsVr.Tests.OriginalsTests.Register();
