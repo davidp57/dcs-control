@@ -31,7 +31,9 @@ right above and asks for the runtime's extensions before any instance exists; th
 
 Past the deadzone each degree of the head counts `YawMultiplier` times; at the edge of the deadzone nothing is added yet, so nothing
 jumps there. The head's place turns with the view, about where you sit: leaning forward goes where you look. Where you sit is where the head was
-when the pivot came on. While nothing is added it follows the head within seconds, unless an origin is set. The view never goes past straight up or down.
+when the pivot came on. While nothing is added it follows the head within seconds, unless an origin is set. The view never goes past straight up or down. Behind you the view goes on
+the same way until the head is three quarters round, then eases to the other side; above 80° of pitch the added turn waits, as a head that looks
+straight up faces nowhere.
 
 ### Snap views
 
@@ -42,7 +44,7 @@ The next view takes over from the one before. With `Hold=1` the view lasts while
 ### Ahead
 
 Ahead is the headset's own ahead. **Set origin** makes it where the head is and looks now, for the pivot and the snap views;
-**release origin** undoes that. At a recentre an origin goes with it: ahead and the seat are the new ones. Some runtimes recentre without telling; a
+**release origin** undoes that, and so does switching pivot and all snap views off. At a recentre an origin goes with it: ahead and the seat are the new ones. Some runtimes recentre without telling; a
 head that moves more than 10 cm and faster than 3 m/s from one image to the next is taken for that.
 
 ## Settings

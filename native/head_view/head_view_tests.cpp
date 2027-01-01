@@ -182,6 +182,36 @@ void pivot_follows() {
     check_smooth(s, "a head that swings");
 }
 
+void round_and_up() {
+    std::puts("-- a head behind and a head straight up");
+    const auto turns = [](double from, double to, double pitch, double roll) {
+        Sim s = pivot_on();
+        s.views.pivot.yaw = s.views.pivot.pitch = {1.5, 8, 120};
+        s.views.pivot.pitch.multiplier = 1;
+        s.look(from, pitch);
+        s.fly(1);
+        s.most_step = 0;
+        const std::int64_t start = s.now;
+        s.head = [=](std::int64_t t) { return looking(from + (to - from) * std::clamp(static_cast<double>(t - start) * 5e-10, 0.0, 1.0), pitch, roll, {0, 1.2, 0}); };
+        s.fly(4);
+        return s;
+    };
+    Sim s = turns(160, 200, 0, 0);
+    check(s.most_step < 3, "over 180 degrees the view goes on", s.most_step);
+    check(near(wrapped((yaw_deg(s.turned_now()) - 296) * kDegree) / kDegree, 0, 1e-3), "further the same way", yaw_deg(s.turned_now()));
+    s = turns(0, 360, 0, 0);
+    check(s.most_step < 12, "all the way round: no jump", s.most_step);
+    check(near(yaw_deg(s.turned_now()), 0, 1e-3), "and ahead is ahead", yaw_deg(s.turned_now()));
+    s = pivot_on();
+    s.views.pivot.pitch.multiplier = 1;
+    s.look(17, 70);
+    s.fly(1);
+    const std::int64_t start = s.now;
+    s.head = [=](std::int64_t t) { return looking(17, 70 + 40 * std::clamp(static_cast<double>(t - start) * 5e-10, 0.0, 1.0), 0, {0, 1.2, 0}); };
+    s.fly(4);
+    check(s.most_step < 9, "over the top: no jump", s.most_step);
+}
+
 void snap_views() {
     std::puts("-- snap views");
     Sim s;
@@ -543,7 +573,15 @@ void keys() {
     apply_keys(wanted, second.read(b, ms), none, views);
     apply_keys(wanted, second.read(b, ms += 11), none, views);
     check(wanted.snap == -1, "nor for a DCS that starts after it");
+    wanted.pivot = false;
+    for (std::uint32_t& count : b.presses) count = 0;
+    const unsigned origins_before = wanted.origin_asked;
+    look();
+    check(!wanted.pivot && wanted.origin_asked == origins_before, "counts that went back are no presses: an app is taking over");
+    apply_keys(wanted, [] { Keys k; k.presses[action::set_origin] = 1; return k; }(), none, {});
+    check(wanted.origin_asked == origins_before, "no origin while nothing is on");
     b.generation = 2;
+    look();
     b.presses[action::pivot] = 1;
     look();
     check(wanted.pivot, "an app that starts anew counts from there");
@@ -579,6 +617,7 @@ int main() {
     continuous_math();
     pose_math();
     pivot_follows();
+    round_and_up();
     snap_views();
     snap_and_pivot();
     origins();

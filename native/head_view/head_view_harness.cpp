@@ -431,6 +431,27 @@ void second_instance(const fs::path& dll, const fs::path& work) {
     f.finish();
 }
 
+// A helper's instance comes and goes while DCS flies.
+void beside_a_session(const fs::path& dll, const fs::path& work) {
+    Flight f(dll, work, "an instance beside the session", kPivot);
+    f.start();
+    runtime.head = [](XrTime) { return turned(30, {0, 1.2, 0}); };
+    f.fly(100);
+    XrApiLayerNextInfo below{};
+    below.nextGetInstanceProcAddr = [](XrInstance, const char*, PFN_xrVoidFunction* function) -> XrResult { *function = nullptr; return XR_ERROR_HANDLE_INVALID; };
+    below.nextCreateApiLayerInstance = rt_CreateApiLayerInstance;
+    XrApiLayerCreateInfo chain{};
+    chain.nextInfo = &below;
+    XrInstanceCreateInfo info{XR_TYPE_INSTANCE_CREATE_INFO};
+    XrInstance other{};
+    check(f.create(&info, &chain, &other) == XR_SUCCESS, "it is made");
+    PFN_xrVoidFunction function{};
+    check(f.get(other, "xrLocateViews", &function) == XR_ERROR_HANDLE_INVALID, "it gets what is below it, not this layer");
+    f.fly(10);
+    check(std::abs(yaw_deg(f.pose(f.view, f.local, f.now)) - 50) < 0.01, "and the flight goes on", yaw_deg(f.pose(f.view, f.local, f.now)));
+    f.finish();
+}
+
 // The bridge gives the eye gaze, which the runtime's own list does not have.
 void eye_tracker_bridge(const fs::path& dll, const fs::path& work) {
     Flight f(dll, work, "eye-tracker bridge", kPivot);
@@ -682,6 +703,23 @@ void keys_and_settings(const fs::path& dll, const fs::path& work) {
     const auto views = f.views(f.local, f.now += kFrame);
     f.end(f.local, f.now, views);
     check(runtime.locates == 1 && f.passed_as_is, "and the layer out of the way", runtime.locates);
+
+    // An origin set before is gone with it, and does not come up where the pilot looks now.
+    f.ini(kPivot);
+    check(f.says("settings: pivot on"), "on again");
+    app.press(action::set_origin);
+    f.fly(100);
+    at(-20, "with an origin");
+    f.ini("");
+    check(f.says("Enabled=0 ActiveAtStart=0 Yaw x1.5"), "off");
+    Sleep(1100);
+    f.fly(1);
+    app.press(action::set_origin);
+    f.fly(1);
+    f.ini(kPivot + "RampSeconds=0.2\r\nSmoothing=0.21\r\n");
+    check(f.says("Smoothing=0.21"), "and on");
+    f.fly(100);
+    at(-30, "ahead is the headset's own");
     f.finish();
 }
 
@@ -775,6 +813,7 @@ int wmain(int count, wchar_t** arguments) {
     const fs::path dll = fs::absolute(arguments[1]), work = fs::absolute(arguments[2]);
     before_the_instance(dll, work);
     second_instance(dll, work);
+    beside_a_session(dll, work);
     eye_tracker_bridge(dll, work);
     pass_through(dll, work);
     waiting(dll, work);

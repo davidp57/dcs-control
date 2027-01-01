@@ -20,6 +20,7 @@ namespace head_view {
 
 constexpr int kSnapViews = 16;
 constexpr double kAnchorSeconds = 5;
+constexpr double kSteepPitch = 80 * kDegree;  // above it the way a head faces says little
 
 struct SnapView {
     bool defined{};
@@ -58,6 +59,9 @@ struct Recentre { unsigned count{}; std::int64_t time{}; };
 struct HeadState {
     Transition ease;
     double motion_yaw{}, motion_pitch{}, gain{};
+    // How far the head is turned from what the pivot counts from. Followed from one time to the next, not measured anew:
+    // behind the pilot the angle would go from +180 to -180, and straight up it can be anything.
+    std::optional<double> turn;
     int snap{-1};
     SnapView snap_taken;  // as it was when the ease was last aimed at it
     unsigned snap_asked{}, origin_asked{}, recentres{};
@@ -138,17 +142,33 @@ inline void measure_from_here(HeadState& s, const Pose& head) {
     s.stack_yaw = yaw_of(head.q);
     s.stack_pitch = pitch_of(head.q);
     s.motion_yaw = s.motion_pitch = 0;
+    s.turn = 0;
 }
+inline double measured_turn(const HeadState& s, const Pose& head) { return s.stacked ? wrapped(yaw_of(head.q) - s.stack_yaw) : head_yaw(s, head); }
 // What the pivot adds to this head once its smoothing has caught up.
 inline void motion_target(const HeadState& s, const Views& v, const Pose& head, double& yaw, double& pitch) {
-    yaw = s.stacked ? wrapped(yaw_of(head.q) - s.stack_yaw) : head_yaw(s, head);
+    yaw = s.turn.value_or(0);
     pitch = s.stacked ? pitch_of(head.q) - s.stack_pitch : head_pitch(s, head);
     yaw = std::clamp(continuous_extra(yaw, v.pivot.yaw), -kPi, kPi);
     pitch = std::clamp(continuous_extra(pitch, v.pivot.pitch), -kMaxPitchOffset, kMaxPitchOffset);
 }
 inline void end_stack(HeadState& s, const Views& v, const Wanted& wanted, const Pose& head) {
     s.stacked = false;
+    s.turn = measured_turn(s, head);
     if (wanted.pivot) motion_target(s, v, head, s.motion_yaw, s.motion_pitch);
+}
+// Follows the head's turn. Where it cannot be followed (past 270 degrees the other way round is meant; after a look
+// straight up the head can face anywhere) the pivot starts from the new turn and the view eases there.
+inline void follow_turn(HeadState& s, const Views& v, const Pose& head) {
+    if (s.turn && std::abs(pitch_of(head.q)) > kSteepPitch) return;
+    const double measured = measured_turn(s, head);
+    const double step = s.turn ? wrapped(measured - *s.turn) : 0;
+    if (!s.turn) s.turn = measured;
+    else if (std::abs(step) <= 30 * kDegree && std::abs(*s.turn + step) <= 270 * kDegree) *s.turn += step;
+    else rebase(s, head, s.ease.target, std::max({0.35, v.pivot.ramp_seconds, s.ease.remaining()}), [&](HeadState& t) {
+        t.turn = measured;
+        motion_target(t, v, head, t.motion_yaw, t.motion_pitch);
+    });
 }
 
 // The runtime gave the same place other numbers: where the head is now is the seat, and ahead is the space's own ahead.
@@ -158,6 +178,7 @@ inline void recentred(HeadState& s, const Pose& head, double settle_seconds) {
         s.origin->q = normalized(yaw_rotation(-s.origin->yaw) * s.origin->q);
         s.origin->yaw = 0;
     }
+    s.turn.reset();
     if (s.stacked) rebase(s, head, s.ease.target, s.ease.active ? s.ease.remaining() : settle_seconds, [&](HeadState& t) { measure_from_here(t, head); });
 }
 
@@ -187,6 +208,7 @@ inline void advance(HeadState& s, const Views& v, const Wanted& wanted, const Re
     // The pivot before the switches, so they start from the motion of this head.
     s.gain = advance_gain(s.gain, wanted.pivot, v.pivot.ramp_seconds, seconds);
     if (wanted.pivot) {
+        follow_turn(s, v, head);
         double yaw{}, pitch{};
         motion_target(s, v, head, yaw, pitch);
         const double blend = blend_for(v.pivot.smoothing, seconds);
@@ -195,6 +217,7 @@ inline void advance(HeadState& s, const Views& v, const Wanted& wanted, const Re
     } else if (s.gain <= 0) {
         s.motion_yaw = s.motion_pitch = 0;
         s.stacked = false;
+        s.turn.reset();
     }
 
     if (wanted.origin_asked != s.origin_asked) {
@@ -203,6 +226,7 @@ inline void advance(HeadState& s, const Views& v, const Wanted& wanted, const Re
             if (wanted.origin) t.origin = HeadState::Origin{yaw_of(head.q), pitch_of(head.q), head.q};
             else t.origin.reset();
             if (placed) t.anchor = head.p;
+            if (!t.stacked) t.turn = measured_turn(t, head);
             if (wanted.pivot && !t.stacked) motion_target(t, v, head, t.motion_yaw, t.motion_pitch);
         });
     }
@@ -227,7 +251,7 @@ inline void advance(HeadState& s, const Views& v, const Wanted& wanted, const Re
             t.snap = snap;
             t.snap_taken = view;
             if (stack) measure_from_here(t, head);
-            else t.stacked = false;
+            else end_stack(t, v, wanted, head);
         });
     } else if (snap < 0 && s.snap >= 0) {
         rebase(s, head, {}, s.snap_taken.seconds, [&](HeadState& t) {

@@ -103,6 +103,8 @@ void open_log() {
 // ---- State, under the mutex. No call to the layer below is made while it is held --------------------------------------
 std::mutex mutex;
 int live_instances{};
+// Made while another one has its session: those calls go straight down, and nothing of the flight changes.
+std::unordered_map<XrInstance, PFN_xrGetInstanceProcAddr> bystanders;
 XrSession session{};
 XrSpace head_space{}, local_space{};                 // the layer's own VIEW and LOCAL, unknown to the layers above
 std::unordered_set<XrSpace> view_spaces;             // theirs
@@ -157,7 +159,7 @@ io::CheckSchedule check_schedule;
 // The file's text and its write time through one handle, so they belong together. False: missing, or held by its writer.
 bool read_ini(std::string& text, FILETIME& time) {
     const HANDLE file = CreateFileW((module_dir + L"HeadView.ini").c_str(), GENERIC_READ,
-        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
     text.assign(64 * 1024, '\0');
     DWORD size{};
@@ -302,6 +304,9 @@ bool turn_at(XrTime time, Turn& out) {
             if (!newest->state.idle()) awake_at = now;
             else if (now - awake_at > 1000) {  // no image drawn from a turned head is on its way any more
                 history.clear();
+                // The origin went with it: an old request must not set one where the head is when something comes on again.
+                wanted.origin = false;
+                wanted.origin_asked = 0;
                 return false;
             }
         }
@@ -479,7 +484,12 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_EndFrame(XrSession asked, const XrFrameEndIn
         changed = true;
     }
     for (std::uint32_t i = 0; i < info->layerCount; ++i) {
-        if (!layers[i] || layers[i]->type != XR_TYPE_COMPOSITION_LAYER_QUAD) continue;
+        if (!layers[i] || layers[i]->type != XR_TYPE_COMPOSITION_LAYER_QUAD) {
+            static std::atomic<bool> said{};
+            if (frame && frame->turn.turned && layers[i] && layers[i]->type != XR_TYPE_COMPOSITION_LAYER_PROJECTION && !said.exchange(true))
+                log("a composition layer of type %d is not put back to the real head: DCS uses none", static_cast<int>(layers[i]->type));
+            continue;
+        }
         const auto& quad = *reinterpret_cast<const XrCompositionLayerQuad*>(layers[i]);
         Image image;
         {
@@ -754,6 +764,12 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_GetInstanceProcAddr(XrInstance instance, con
         }
         return result;
     }
+    PFN_xrGetInstanceProcAddr straight{};
+    {
+        std::lock_guard lock(mutex);
+        if (const auto b = bystanders.find(instance); b != bystanders.end()) straight = b->second;
+    }
+    if (straight) return straight(instance, name, function);
     const XrResult result = next.get(instance, name, function);
     if (XR_FAILED(result) || !name || !function || !*function) return result;
     const auto answer = [&](const char* own, const void* below, auto hook) {
@@ -786,6 +802,15 @@ XRAPI_ATTR XrResult XRAPI_CALL hook_CreateApiLayerInstance(const XrInstanceCreat
     below.nextInfo = layer_info->nextInfo->next;
     const XrResult result = layer_info->nextInfo->nextCreateApiLayerInstance(info, &below, instance);
     if (XR_FAILED(result)) return result;
+    {
+        std::lock_guard lock(mutex);
+        bystanders.erase(*instance);  // a handle the runtime uses again
+        if (session != XR_NULL_HANDLE) {
+            bystanders[*instance] = layer_info->nextInfo->nextGetInstanceProcAddr;
+            log("another instance while a session runs: this layer does nothing for it");
+            return result;
+        }
+    }
     Next found;
     found.get = layer_info->nextInfo->nextGetInstanceProcAddr;
     const auto load = [&](const char* name, auto& function) {

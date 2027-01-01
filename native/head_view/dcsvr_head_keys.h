@@ -4,8 +4,8 @@
 // One block for each DCS: its name ends with the process id of that DCS. Either side may come first and creates it; all
 // zero means that the app never wrote. Every field is one aligned 32-bit number, so none is ever read half written.
 //
-// The app, when it takes the block: presses and held to 0, writerPid, version and size, generation + 1 (the presses count
-// from there), beat + 1, and magic last. Then for each action presses + 1 at every press, held = 1 while it is down, and
+// The app, when it takes the block: magic to 0 first, so nobody reads the rest meanwhile; then presses and held to 0,
+// writerPid, version and size, generation + 1 (the presses count from there), beat + 1, and magic last. Then for each action presses + 1 at every press, held = 1 while it is down, and
 // beat + 1 every 100 ms. When beat stands still for kBeatTimeoutMs the app is gone, and no action counts as held.
 #pragma once
 
