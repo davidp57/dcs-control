@@ -1,0 +1,67 @@
+# Builds and tests the layers and the app on a hosted Windows runner, for a pull request that nobody has built on a PC yet.
+# It adds to checks.yml, which stays as upstream has it. Nothing is published or signed and no secret is used.
+# Not covered: what needs DCS, a graphics card or NVIDIA's files (those tests say SKIP) and the timing tests, whose verdict
+# on a shared runner says nothing about the code (DCSC_SKIP_TIMING_TESTS). Both are still run on a PC.
+name: fork build
+on:
+  pull_request:
+    branches: [zip]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fork-build-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: pwsh
+env:
+  DCSC_SKIP_TIMING_TESTS: '1'
+jobs:
+  layer:
+    name: Layer ${{ matrix.name }}
+    runs-on: windows-2025-vs2026  # the Quad Views project asks for the v145 toolset
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: pupil-shift
+            build: ./scripts/fetch-integrations.ps1; ./scripts/build-pupil-shift.ps1
+          - name: cheeky
+            build: ./scripts/fetch-integrations.ps1; ./scripts/build-upstream.ps1 -Component cheeky
+          - name: ofxr
+            build: ./scripts/fetch-integrations.ps1; ./scripts/build-ofxr-djules75.ps1
+          - name: quadviews
+            build: ./scripts/build-quadviews.ps1
+          - name: dcsqvcull
+            build: ./scripts/build-dcsqvcull.ps1
+          - name: binaural
+            build: ./scripts/build-binaural.ps1
+          - name: cpu-opt
+            build: ./scripts/build-dcs-cpu-opt.ps1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ${{ matrix.build }}
+
+  app:
+    name: App and C# tests
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 60
+    env:
+      DCSC_PERSONAL_PATTERNS: ${{ github.workspace }}\.git\no-local-patterns.txt  # the generic patterns alone
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: New-Item -ItemType File $env:DCSC_PERSONAL_PATTERNS | Out-Null
+      - run: ./scripts/check.ps1 -Build
+      - run: ./scripts/fetch-integrations.ps1
+      - run: dotnet run --project tests/DcsVr.Tests -c Release
+      - if: always()
+        run: Get-Content artifacts/tests/last-failed.txt
