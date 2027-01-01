@@ -18,7 +18,8 @@ The other documents describe the official version: read `DcsControlFork` where t
   Install a new version with its setup. Notices on Home still come from the official project. They install nothing, and
   **Show notices on Home** under Help turns them off.
 - **Your settings.** The first start offers to copy the settings and presets of the official version. It only reads them.
-  A change in one version does not reach the other one later.
+  A change in one version does not reach the other one later. If a file cannot be copied, nothing changes and the next start
+  offers it again.
 - **Shortcuts of your own.** A script or a launcher that starts `DcsVr.Cli.exe` of the official version keeps starting
   that one. Point it at `%LOCALAPPDATA%\Programs\DcsControlFork\files\DcsVr.Cli.exe`.
 

@@ -74,9 +74,19 @@ static class ForkTests
         {
             var (local, official, state) = Pc("import-fails");
             new DraftStore(official).Save(new(), null, null); AtomicFile.WriteText(Path.Combine(official, "presets", "A.json"), "{}");
+            // What the command line leaves before the app's first start.
+            AtomicFile.WriteText(Path.Combine(state, "migrations.json"), "ours"); AtomicFile.WriteText(Path.Combine(official, "migrations.json"), "theirs");
             using (new FileStream(Path.Combine(official, "presets", "A.json"), FileMode.Open, FileAccess.Read, FileShare.None))
                 Throws<IOException>(() => Fork.ImportSettings(official, state));
-            Require(!File.Exists(Path.Combine(state, "draft.json")) && !Directory.Exists(Path.Combine(state, "presets")) && Fork.SettingsToOffer(state, local) == official);
+            Require(Directory.GetFileSystemEntries(state).Select(Path.GetFileName).Order(StringComparer.Ordinal).SequenceEqual(["migrations.json", "official-settings.txt"])
+                && File.ReadAllText(Path.Combine(state, "migrations.json")) == "ours", "as before the copy");
+            // The app goes on and saves its own settings; the offer still comes back, and replaces nothing for good.
+            AtomicFile.WriteText(Path.Combine(state, "settings.json"), "{}"); AtomicFile.WriteText(Path.Combine(state, "presets", "Own.json"), "{}");
+            Require(Fork.SettingsToOffer(state, local) == official, "offered again");
+            Fork.ImportSettings(official, state);
+            Require(File.ReadAllText(Path.Combine(state, "migrations.json")) == "theirs" && File.Exists(Path.Combine(state, "draft.json")) && new PresetStore(state).List().SequenceEqual(["A"]), "copied");
+            Require(File.Exists(Path.Combine(state, "before-official-settings", "presets", "Own.json")) && File.ReadAllText(Path.Combine(state, "before-official-settings", "migrations.json")) == "ours", "what was replaced is kept");
+            Require(Fork.SettingsToOffer(state, local) is null, "then no more");
         });
         Test("What counts as the official version having changed DCS", () =>
         {
@@ -95,6 +105,9 @@ static class ForkTests
             Require(Record(@"DcsControl\transactions\a\journal.json", "{\"status\":\"applied\"}") is not null, "a journal from before the record");
             Require(Record(Baseline, "{\"files\":[],\"state\":\"clean\"}") is null, "back to stock");
             Require(Record(Baseline, "{\"files\":[{}],\"state\":\"clean\"}") is null, "originals kept for a folder that is gone");
+            var both = Path.Combine(root, "fork/records/both"); AtomicFile.WriteText(Path.Combine(both, @"DcsVrControl\originals\baseline.json"), Applied);
+            AtomicFile.WriteText(Path.Combine(both, @"DcsControl\resolve\DCS.exe-1.json"), "{}"); Require(Fork.OfficialRecord(both) is not null, "the official version still uses the earlier folder");
+            AtomicFile.WriteText(Path.Combine(both, Baseline), "{\"files\":[],\"state\":\"clean\"}"); Require(Fork.OfficialRecord(both) is null, "a folder the official version no longer uses never blocks for good");
             Require(Record(@"DcsControl\transactions\a\journal.json", "{\"status\":\"restored\"}") is null && Record(@"DcsControl\draft.json", "{}") is null, "nothing applied");
         });
         Test("While the official version has changed DCS the fork writes nothing; after its Back to stock the fork applies and restores", () =>

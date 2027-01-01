@@ -345,7 +345,7 @@ try{
             if(-not (Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne (Join-Path $setupFull 'DcsControl.exe')){throw "Missing or wrong shortcut: $link"}
         }
         $entry=Get-ItemProperty -LiteralPath $setupKey
-        if($entry.DisplayName -ne 'DCS Control' -or $entry.DisplayVersion -ne $version -or $entry.Publisher -ne 'NIGos' -or $entry.InstallLocation -ne $setupFull -or $entry.NoModify -ne 1 -or $entry.NoRepair -ne 1 -or $entry.EstimatedSize -le 0 `
+        if($entry.DisplayName -ne 'DCS Control (fork)' -or $entry.DisplayVersion -ne $version -or $entry.Publisher -ne 'Modified version of DCS Control' -or $entry.InstallLocation -ne $setupFull -or $entry.NoModify -ne 1 -or $entry.NoRepair -ne 1 -or $entry.EstimatedSize -le 0 `
             -or $entry.DisplayIcon -ne ((Join-Path $setupFull 'DcsControl.exe')+',0') -or $entry.UninstallString -ne ('"' + (Join-Path $setupFull 'Uninstall DCS Control.exe') + '" --uninstall')){throw 'Wrong Apps & features entry: ' + ($entry | Out-String)}
         if(@(Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Directory -Filter 'DcsControl-Setup-*' -ErrorAction SilentlyContinue).Count -gt $setupTemps){throw 'The setup left its temporary folder behind.'}
         # The uninstaller the setup put into the installation is the setup without its package.
