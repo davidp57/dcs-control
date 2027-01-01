@@ -345,7 +345,7 @@ void before_the_instance(const fs::path& dll, const fs::path& work) {
 void second_instance(const fs::path& dll, const fs::path& work) {
     Flight f(dll, work, "second instance", kOn);
     f.start();
-    const HMODULE held = LoadLibraryW((f.folder / dll.filename()).c_str());
+    check(LoadLibraryW((f.folder / dll.filename()).c_str()) != nullptr, "held once more: each finish lets go of it once");
     f.finish();
     first_is_gone = true;
     PFN_xrVoidFunction function{};
@@ -355,7 +355,6 @@ void second_instance(const fs::path& dll, const fs::path& work) {
     f.fly(20);
     check(degrees(f.pose(f.view, f.local, f.now), runtime.head(f.now)) > 1e-3f, "the second one smooths too");
     f.finish();
-    FreeLibrary(held);
 }
 
 void pass_through(const fs::path& dll, const fs::path& work) {

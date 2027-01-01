@@ -158,7 +158,7 @@ io::CheckSchedule check_schedule;
 // The file's text and its write time through one handle, so they belong together. False: missing, or held by its writer.
 bool read_ini(std::string& text, FILETIME& time) {
     const HANDLE file = CreateFileW((module_dir + L"HeadSmoothing.ini").c_str(), GENERIC_READ,
-        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
     text.assign(64 * 1024, '\0');
     DWORD size{};
