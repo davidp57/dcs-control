@@ -7,6 +7,7 @@
 #                                [Audio] from native/binaural/include/binaural_config.h's key table
 #   PupilShift PupilShift.ini    native/pupil_shift: L"<key>" (ini_float/ini_int name the section after the key);
 #                                [HeadPose] Publish from binaural_config.h (kPosePublishSection, kPosePublishKey)
+#   HeadView   HeadView.ini      native/head_view: "<key>"
 #   Ofxr       ofxr_bridge.ini   native/ofxr/source/src and /include, the files DCS Control changes in the fork or adds:
 #                                the pair (else $sectionElsewhere below)
 #   QuadViews  settings.cfg      native/quadviews (its own files, and in source/ those it changes): "<key>"
@@ -38,6 +39,7 @@ $readers = [ordered]@{
   # layer read their keys with (docs/BINAURAL_AUDIO.md section 7).
   DcsQvCull  = @{ Text = Sources @('native/dcsqvcull/src', 'native/binaural/include'); Pair = $true }
   PupilShift = @{ Text = Sources @('native/pupil_shift', 'native/binaural/include'); Pair = $false }
+  HeadView   = @{ Text = Sources @('native/head_view'); Pair = $false }
   Ofxr       = @{ Text = Sources @('native/ofxr/source/src', 'native/ofxr/source/include'); Pair = $true }
   QuadViews  = @{ Text = Sources @('native/quadviews'); Pair = $false }
   Cheeky     = @{ Text = Sources @('native/cheeky/source'); Pair = $false }

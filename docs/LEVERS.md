@@ -47,9 +47,10 @@ Columns:
 5. [Cheeky: DLSS 5 and Foveated SR (CheekyFoveatedDLSS.ini)](#cheeky-dlss-5-and-foveated-sr)
 6. [Quad Views (settings.cfg)](#quad-views-settingscfg)
 7. [Pupil shift layer (PupilShift.ini)](#pupil-shift-layer-pupilshiftini)
-8. [App-only features](#app-only-features)
-9. [Removed](#removed)
-10. [Not in the integration branch](#not-in-the-integration-branch)
+8. [Head view layer (HeadView.ini)](#head-view-layer-headviewini)
+9. [App-only features](#app-only-features)
+10. [Removed](#removed)
+11. [Not in the integration branch](#not-in-the-integration-branch)
 
 ---
 
@@ -460,6 +461,22 @@ NVIDIA DRS preset filter. It finds no DCS code: OpenXR, Quad Views' gaze export,
 | Depth boost rates and transition | [DepthBoost] UpMmPerS, DownMmPerS, SaccadeStepMm, RecoverMs, HoldMs, Transition, TransitionToggle, PredictMinDeg, PredictMaxStepMm, PredictDisparityDeg, PredictLeadFrames, PredictPollHz | app 5, 40, 4, 800, 500, gradual, 0:0, 8, 12, 0.4, 0.5, 500 | How fast the scale moves; predictive landing during saccades. | independent | yes | - | shipped |
 | NVIDIA DRS preset filter | [DlssPreset] IgnoreDriverPreset | app 1 with per-view DLSS presets or DLSS improvements | Hides the driver profile's forced DLSS preset from DLSS inside DCS (read-only, one nvapi64 export redirected). | independent | yes | - | shipped |
 | Head pose publisher | [HeadPose] Publish | app 1 with late head tracking | Publishes the head pose (`Local\DcsVrHeadPose_v1`) for 3D audio. | independent | yes | - | shipped |
+
+---
+
+## Head view layer (HeadView.ini)
+
+The head view OpenXR layer (`native/head_view`, [HEAD_VIEW.md](HEAD_VIEW.md)). The defaults are the layer's own.
+
+| Lever (UI name) | Keys | Default | What it does | Finds DCS | 2.9.33 | Verdict | Status |
+|---|---|---|---|---|---|---|---|
+| Pivot | [Pivot] Enabled, ActiveAtStart | 0, 0 | Turns the view further than the head; on from the start or with its key. | independent | yes | - | dev-only: the app does not write it yet |
+| Pivot to the side | [Pivot] YawMultiplier, YawDeadzone, YawMaxExtra | 1.5, 8°, 120° | How much further, from where on, and how much at most. | independent | yes | - | dev-only: the app does not write it yet |
+| Pivot up and down | [Pivot] PitchMultiplier, PitchDeadzone, PitchMaxExtra | 1.5, 8°, 120° | The same for the pitch; a multiplier of 1 leaves it alone. | independent | yes | - | dev-only: the app does not write it yet |
+| Pivot feel | [Pivot] RampSeconds, Smoothing | 0.35 s, 0.2 | How softly it comes on and goes, and how closely the added turn follows the head. | independent | yes | - | dev-only: the app does not write it yet |
+| Pivot in snap views | [Pivot] ApplyToSnapViews | 0 | The head's turn is multiplied in a snap view too, measured from where the key was pressed. | independent | yes | - | dev-only: the app does not write it yet |
+| Snap views | [SnapView1] to [SnapView16] Name, Yaw, Pitch, RightCm, UpCm, ForwardCm | none | A key shows another view: its angles and how far the head moves. | independent | yes | - | dev-only: the app does not write it yet |
+| Snap view keys | [SnapView1] to [SnapView16] TransitionSeconds, Hold | 0.18 s, 0 | How long the way there takes; held or switched. | independent | yes | - | dev-only: the app does not write it yet |
 
 ---
 
