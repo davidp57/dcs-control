@@ -242,7 +242,10 @@ aside.info dd{color:var(--so);font-size:13px}
 .combo-inputs li>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .combo-inputs .empty{color:var(--mu)}
 .combo-inputs small{color:var(--mu)}
-#comboListTitle,#comboSoundTitle{margin:16px 0 8px}
+#comboListTitle,#comboSoundTitle,#comboPressTitle{margin:16px 0 8px}
+.combo-time{display:flex;align-items:center;gap:8px}
+.combo-time[hidden]{display:none}
+.combo-time input{width:90px;min-height:34px;padding:0 10px;background:var(--field);border:1px solid var(--ln2);border-radius:6px}
 .combo-sound{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .combo-sound>span{flex:0 0 90px}
 .combo-sound select{flex:1 1 180px;min-width:0}

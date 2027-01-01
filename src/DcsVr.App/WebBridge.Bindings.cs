@@ -30,13 +30,15 @@ internal sealed partial class WebBridge
             { return JsonData.Serialize(new { id, ok = false, error = e.Message }); }
         });
     }
-    private static object[] View(DcsVr.Core.Bindings.BindingsFile file) => [.. file.Bindings.Select(b => new { key = b.Action, code = b.Bridge.Code, inputs = b.Inputs, sounds = b.Sounds })];
+    private static object[] View(DcsVr.Core.Bindings.BindingsFile file) => [.. file.Bindings.Select(b => new { key = b.Action, code = b.Bridge.Code, inputs = b.Inputs, press = b.Press, sounds = b.Sounds })];
     private object[]? AppliedCombinations()
     {
         try { return View(DcsVr.Core.Bindings.BindingsFile.LoadApplied(service.StateRoot)); }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     }
-    private sealed record SentCombination(string Key, DcsVr.Core.Bindings.BindingInput[] Inputs, Dictionary<string, string>? Sounds = null);
+    private sealed record SentCombination(string Key, DcsVr.Core.Bindings.BindingInput[] Inputs, Dictionary<string, string>? Sounds = null, DcsVr.Core.Bindings.PressKind Press = DcsVr.Core.Bindings.PressKind.Normal);
+    /// <summary>The times of a long and a double press, as the page has them.</summary>
+    private sealed record SentPressTimes(int Long, int Double);
     /// <summary>Copies a WAV file the pilot picks (the offline verification names a fixture) beside the combinations.</summary>
     private string ImportSound(string? id, JsonElement data)
     {
@@ -89,6 +91,7 @@ internal sealed partial class WebBridge
                 if (inputs is not null && DcsVr.Core.Bindings.KeyBinding.Problem(inputs) is { } problem) throw new InvalidOperationException(problem);
                 var sounds = data.TryGetProperty("sounds", out var chosen) && chosen.ValueKind == JsonValueKind.Object ? JsonData.Deserialize<Dictionary<string, string>>(chosen.GetRawText()) : null;
                 if (DcsVr.Core.Bindings.KeyBinding.SoundProblem(action, sounds) is { } soundProblem) throw new InvalidOperationException(soundProblem);
+                var press = data.TryGetProperty("press", out var kind) ? JsonData.Deserialize<DcsVr.Core.Bindings.PressKind>(kind.GetRawText()) : DcsVr.Core.Bindings.PressKind.Normal;
                 DcsVr.Core.Bindings.BindingsFile file;
                 try { file = DcsVr.Core.Bindings.BindingsFile.Load(path); }
                 catch (InvalidDataException e)
@@ -97,7 +100,12 @@ internal sealed partial class WebBridge
                     AppLog.Info("Combinations: " + e.Message + " It is kept as bindings.json.unreadable.");
                     File.Move(path, path + ".unreadable", overwrite: true); file = DcsVr.Core.Bindings.BindingsFile.Empty;
                 }
-                DcsVr.Core.Bindings.BindingsFile.Change(service.StateRoot, file.With(action, inputs, sounds));
+                if (data.TryGetProperty("pressTimes", out var chosenTimes))
+                {
+                    var times = JsonData.Deserialize<SentPressTimes>(chosenTimes.GetRawText()); var kept = DcsVr.Core.Bindings.PressTimings.Of(times.Long, times.Double);
+                    file = file with { LongPressMs = kept.LongMilliseconds == DcsVr.Core.Bindings.PressTimings.DefaultLong ? null : kept.LongMilliseconds, DoublePressMs = kept.DoubleMilliseconds == DcsVr.Core.Bindings.PressTimings.DefaultDouble ? null : kept.DoubleMilliseconds };
+                }
+                DcsVr.Core.Bindings.BindingsFile.Change(service.StateRoot, file.With(action, inputs, sounds, press));
                 break;
             // Undo, Put back: the whole list as it was. A key that loses its combination this way keeps its sounds too.
             case "replace":
@@ -108,7 +116,7 @@ internal sealed partial class WebBridge
                 {
                     if (DcsVr.Core.Bindings.BridgeAction.Find(sent.Key) is null) throw new InvalidOperationException("Unknown in-flight key.");
                     if ((DcsVr.Core.Bindings.KeyBinding.Problem(sent.Inputs) ?? DcsVr.Core.Bindings.KeyBinding.SoundProblem(sent.Key, sent.Sounds)) is { } wrong) throw new InvalidOperationException(wrong);
-                    restored = restored.With(sent.Key, sent.Inputs, sent.Sounds);
+                    restored = restored.With(sent.Key, sent.Inputs, sent.Sounds, sent.Press);
                 }
                 DcsVr.Core.Bindings.BindingsFile.Change(service.StateRoot, restored);
                 break;
@@ -117,7 +125,7 @@ internal sealed partial class WebBridge
         var saved = DcsVr.Core.Bindings.BindingsFile.Load(path);
         return new
         {
-            bindings = View(saved), keptSounds = saved.KeptSounds,
+            bindings = View(saved), pressTimes = new Dictionary<string, int> { ["Long"] = saved.Timings.LongMilliseconds, ["Double"] = saved.Timings.DoubleMilliseconds }, keptSounds = saved.KeptSounds,
             tones = DcsVr.Core.Bindings.BindingTone.All.Select(t => new { id = t.Id, name = t.Name }), soundFiles = DcsVr.Core.Bindings.BindingSounds.Files(service.StateRoot),
             slots = DcsVr.Core.Bindings.BridgeAction.All.ToDictionary(a => a.Id, a => a.Sounds.Select(s => new { id = s.Id, name = s.Name }))
         };

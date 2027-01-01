@@ -622,6 +622,12 @@ Launch DCS sets DCS's **Speaker layout** to **Stereo** while it is on. Don't use
 - **Or build it one by one**: choose the device and its button, or the keyboard and its key, and press **Add**. **Show what I press** names the button, hat direction or key you press and picks it in the lists; nothing is added until you press **Add**.
 - **On / Off**, beside the title: Off leaves the function without a key, and the page says **Not assigned**. What you had is kept for when you turn it on again.
 
+**Press** chooses how it is pressed: a press, a **long press** or a **double press**. The same buttons can have a function for each.
+
+- A long press works once you have held it for 500 ms; you can set 200 to 2000. A double press works when the second press comes within 300 ms of the first; you can set 100 to 1000. The times are the same for all keys.
+- When the same buttons also have a long press, the normal press works when you let go. When they have a double press, it works once the time for the second press is over. Without one of these a press works at once.
+- A modifier counts when you press the button. Pressing or letting go of the modifier after that changes nothing.
+
 **Sound** gives the combination a sound, none by default. Choose one from the list, or **Browse** for a WAV file of your own: DCS Control keeps a copy. **Test** plays it.
 
 - Each key has one for **On** and one for **Off**; Color mode has one for Off, Fix and Enhanced, and Frame generation one for Native, Auto, 2× and 3×. It plays only when that part confirms the change inside DCS, so it always tells the real state.
