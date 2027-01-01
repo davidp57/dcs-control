@@ -59,6 +59,7 @@ jobs:
           path: |
             ${{ matrix.output }}/*.dll
             ${{ matrix.output }}/*.json
+            ${{ matrix.output }}/*.cfg
             !${{ matrix.output }}/nvngx*
           if-no-files-found: error
           retention-days: 7
