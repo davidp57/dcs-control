@@ -341,7 +341,7 @@ try{
         $ledger=Get-Content -LiteralPath (Join-Path $setupRoot 'installation.json') -Raw | ConvertFrom-Json
         if($ledger.version -ne $version -or -not (Test-Path -LiteralPath (Join-Path $setupRoot 'files/DcsControl.exe'))){throw 'The setup did not install this release.'}
         $shell=New-Object -ComObject WScript.Shell
-        foreach($link in (Join-Path $setupMenu 'DCS Control.lnk'),(Join-Path $setupDesktop 'DCS Control.lnk')){
+        foreach($link in (Join-Path $setupMenu 'DCS Control (fork).lnk'),(Join-Path $setupDesktop 'DCS Control (fork).lnk')){
             if(-not (Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne (Join-Path $setupFull 'DcsControl.exe')){throw "Missing or wrong shortcut: $link"}
         }
         $entry=Get-ItemProperty -LiteralPath $setupKey
@@ -359,7 +359,7 @@ try{
         if(-not $uninstallProcess.WaitForExit(300000)){$uninstallProcess.Kill($true);throw 'Uninstall timed out.'}
         if($uninstallProcess.ExitCode -ne 0){throw "Uninstalling the setup installation failed ($($uninstallProcess.ExitCode)): $(Get-Content -LiteralPath (Join-Path ([IO.Path]::GetTempPath()) 'DcsControl-Uninstall.log') -Raw)"}
         $uninstallProcess.Dispose(); Remove-Item -LiteralPath $uninstallCopy -Force
-        if((Test-Path -LiteralPath $setupRoot) -or (Test-Path -LiteralPath (Join-Path $setupMenu 'DCS Control.lnk')) -or (Test-Path -LiteralPath (Join-Path $setupDesktop 'DCS Control.lnk')) -or (Test-Path -LiteralPath $setupKey)){throw 'Uninstall left the installation folder, a shortcut or the Apps & features entry.'}
+        if((Test-Path -LiteralPath $setupRoot) -or (Test-Path -LiteralPath (Join-Path $setupMenu 'DCS Control (fork).lnk')) -or (Test-Path -LiteralPath (Join-Path $setupDesktop 'DCS Control (fork).lnk')) -or (Test-Path -LiteralPath $setupKey)){throw 'Uninstall left the installation folder, a shortcut or the Apps & features entry.'}
     }
 } finally { Remove-Item -LiteralPath $setupKeyRoot -Recurse -Force -ErrorAction SilentlyContinue }
 # Last, the files that get published (scripts/verify-release-archives.ps1): no private key and no user profile path in

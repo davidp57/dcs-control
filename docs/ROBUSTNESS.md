@@ -112,7 +112,7 @@ since wave 2 no lever uses the analysed-stamp fast path.
   reached through one, `Derive`). Only the resolver can make one, so a raw RVA cannot reach a write (compile time).
   Every write through `HookSlot` / `WriteBytes` is checked against its grant; with the ledger on (tests, debug runs)
   every write is recorded and a write outside every grant counts as a violation.
-- **Cache** (`cache.h`): `%LOCALAPPDATA%\DcsControl\resolve\<module>-<stamp>-<size>-<textDigest>.json`. A hit only says
+- **Cache** (`cache.h`): `%LOCALAPPDATA%\DcsControlFork\resolve\<module>-<stamp>-<size>-<textDigest>.json`. A hit only says
   where to look; every check runs again there, and a failed one drops the entry and re-scans. Nothing in the cache can
   make a dependency Verified.
 - **PE layer** (`pe.h`): sections and characteristics, the `.pdata` function index (unwind chains followed to the root),
