@@ -2744,4 +2744,3 @@ BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID reserved) {
     }
     return TRUE;
 }
-#error "On purpose: shows that a layer that does not compile fails the workflow. The next commit takes it out."
