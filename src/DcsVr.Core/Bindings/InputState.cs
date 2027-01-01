@@ -1,7 +1,8 @@
 namespace DcsVr.Core.Bindings;
 
 /// <summary>An input that went down or up. Auto-repeats are not reported.</summary>
-public readonly record struct InputChange(BindingInput Input, bool Down);
+/// <param name="AltGr">This is Alt as AltGr: the Ctrl that went down before it was Windows' own, and is held no more.</param>
+public readonly record struct InputChange(BindingInput Input, bool Down, bool AltGr = false);
 
 /// <summary>A connected game controller.</summary>
 public sealed record InputDevice(string Guid, string Name, int Buttons, int Hats);
@@ -30,12 +31,15 @@ public sealed class KeyboardTracker
         var key = modifier != 0 ? modifier : virtualKey;
         var before = Held(key);
         Volatile.Write(ref _down[side], down);
-        return Held(key) == before ? null : new(BindingInput.OfKey(key), !before);
+        return Held(key) == before ? null : new(BindingInput.OfKey(key), !before, key == BindingKeys.Alt && !before && AltGr);
     }
 
+    /// <summary>AltGr is held: Windows sends it as Right Alt with a Left Ctrl of its own. It counts as Alt alone, as for every
+    /// part that reads the keys (dcsvr_keys.h).</summary>
+    public bool AltGr => Side(0xA5) && Side(0xA2) && !Side(0xA3) && !Side(0xA4);
     public bool Held(int key) => key switch
     {
-        BindingKeys.Control => Side(0xA2) || Side(0xA3),
+        BindingKeys.Control => (Side(0xA2) || Side(0xA3)) && !AltGr,
         BindingKeys.Alt => Side(0xA4) || Side(0xA5),
         BindingKeys.Shift => Side(0xA0) || Side(0xA1),
         _ => key is > 0 and < 256 && Side(key)

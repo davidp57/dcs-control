@@ -50,13 +50,16 @@ function takeCombinations(reply) {
   if (reply.pressTimes) comboTimes = reply.pressTimes;
   fields.filter(f => f.type === 'hotkey').forEach(f => showHotkey(f));
 }
+/** One change of the file after the other, in the order they were made here. */
+let comboWrites = Promise.resolve();
+function writeCombinations(data) { const reply = comboWrites.then(() => request('bindings',data)); comboWrites = reply.catch(() => {}); return reply; }
 /** Undo, Put back: these are the combinations again, here at once and then in their file. */
 function setCombinations(list) {
   // One time for every long press and one for every double: what comes back brings its own, for the others too.
   const times = {}; list.forEach(c => { if (c.pressMs) times[c.press] = c.pressMs; }); list = list.map(c => c.pressMs ? {...c, pressMs:times[c.press]} : c);
   if (!changedCombinations(combinations, list).length) return;
   combinations = clone(list); comboTimes = {...comboTimes, ...times};
-  request('bindings',{step:'replace', bindings:list.map(({key, inputs, press, pressMs, sounds}) => ({key, inputs, press, pressMs, sounds}))}).then(reply => { comboSounds.kept = reply.keptSounds ?? {}; }).catch(e => { showError(e); loadCombinations(); });
+  writeCombinations({step:'replace', bindings:list.map(({key, inputs, press, pressMs, sounds}) => ({key, inputs, press, pressMs, sounds}))}).then(reply => { comboSounds.kept = reply.keptSounds ?? {}; }).catch(e => { showError(e); loadCombinations(); });
 }
 async function loadCombinations() { try { takeCombinations(await request('bindings',{step:'list'})); if (shownProfile) shownProfile.combinations = clone(combinations); if (profile) updateControls(); } catch(e) { showError(e); } }
 
@@ -199,7 +202,7 @@ async function loadCombinations() { try { takeCombinations(await request('bindin
   async function send(next, value, keep = false) {
     saving = true; render();
     try {
-      if (next !== undefined) takeCombinations(await request('bindings',{step:'save', key:field.path, inputs:next, sounds:keep ? null : sounds, press, ...(next && PRESS_TIMES[press] ? {pressMs:times[press]} : {})}));
+      if (next !== undefined) takeCombinations(await writeCombinations({step:'save', key:field.path, inputs:next, sounds:keep ? null : sounds, press, ...(next && PRESS_TIMES[press] ? {pressMs:times[press]} : {})}));
       setKey(value ?? combinations.find(c => c.key === field.path).code); close();
       rememberEdit(); updateControls(); say(matchesApplied() ? 'Saved.' : 'Saved. Launch DCS applies the changes.');
     }
@@ -250,7 +253,11 @@ async function loadCombinations() { try { takeCombinations(await request('bindin
     if (joy) send(forget, joy.joy); else if (plain && silent) send(forget, keyCode(plain)); else send(inputs);
   });
   el('comboOn').addEventListener('change',() => { if (mode) start(mode); status(''); render(); });
-  el('comboRemove').addEventListener('click',() => send(null, HOTKEYS[field.path].fallback, true));
+  el('comboRemove').addEventListener('click',() => {
+    const fallback = HOTKEYS[field.path].fallback, by = parseKey(fallback)?.[0] ? keyTaken(field.path, fallback) : null;
+    if (by) { status(takenText(keyLabel(parseKey(fallback)), by),'error'); return; }
+    send(null, fallback, true);
+  });
   el('comboCancel').addEventListener('click',close);
   el('comboRecord').addEventListener('click',() => start('record')); el('comboLast').addEventListener('click',() => start('last')); el('comboShow').addEventListener('click',() => start('show'));
   el('comboSounds').addEventListener('change',e => { const slot = e.target.dataset.sound; if (!slot) return; if (e.target.value) sounds[slot] = e.target.value; else delete sounds[slot]; renderSounds(); el('comboSounds').querySelector(`[data-sound="${slot}"]`).focus(); });

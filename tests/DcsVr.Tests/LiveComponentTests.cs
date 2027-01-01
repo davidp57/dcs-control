@@ -271,6 +271,15 @@ static class LiveComponentTests
             Require(allocatorOff.Written.SequenceEqual([engine]) && allocatorOff.Applied.Order().SequenceEqual(new[] { "engineDiagnosticHooks", "engineModelAllocator" }) && allocatorOff.Waiting.Count == 0
                 && IniFile.Parse(IniFile.Decode(File.ReadAllBytes(engine)))["Model.AllocSlabs"] == "0", allocatorOff.Message);
         });
+        Test("Live: a key set to a combination waits for the next launch, and the one it has works until then", () =>
+        {
+            var f = E2e("live-combination"); var draft = LiveDraft(); var inventory = E2eInventory(f); f.Service.SyncApplied(draft, inventory);
+            string Toggle() => IniFile.Parse(IniFile.Decode(File.ReadAllBytes(LiveEntry(f, LiveSettings.EngineFile).Path)))["Hotkeys.Toggle"]; var before = Toggle();
+            var combined = WhileDcsRuns(f, () => f.Service.ApplyLive(draft with { EngineToggleKey = "129:0", EngineBeeps = !draft.EngineBeeps }, inventory));
+            Require(combined.Waiting.SequenceEqual(["engineToggleKey"]) && combined.Applied.SequenceEqual(["engineBeeps"]) && Toggle() == before, combined.Message + " " + Toggle());
+            var plain = WhileDcsRuns(f, () => f.Service.ApplyLive(draft with { EngineToggleKey = "114:6", EngineBeeps = !draft.EngineBeeps }, inventory));
+            Require(plain.Waiting.Count == 0 && Toggle() == "114:6", plain.Message + " " + Toggle());
+        });
         Test("Live: Leave out tiny terrain triangles goes off live and back on; turned on first in flight it waits and holds nothing back", () =>
         {
             var f = E2e("live-cull"); var draft = LiveDraft() with { EngineComputeCull = true }; var inventory = E2eInventory(f);
