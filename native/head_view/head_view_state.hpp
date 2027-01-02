@@ -105,7 +105,9 @@ inline Pose turned_head(const HeadState& s, const Pose& head) {
     // Past straight up the view would come out upside down.
     constexpr double most = 89 * kDegree;
     const double pitch = pitch_of(head.q);
-    o.pitch = std::clamp(o.pitch, std::min(0.0, -most - pitch), std::max(0.0, most - pitch));
+    // Two named limits: with them inside the call the optimized MSVC build (v145) read a wild address once one was reached.
+    const double down = std::min(0.0, -most - pitch), up = std::max(0.0, most - pitch);
+    o.pitch = std::clamp(o.pitch, down, up);
     const Quat extra = extra_rotation(yaw_of(head.q), o.yaw, o.pitch);
     // The whole way of the head from the anchor turns with the view: leaning forward goes where the pilot looks.
     const Vec3 anchor = s.anchor.value_or(head.p);
