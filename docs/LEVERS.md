@@ -48,9 +48,10 @@ Columns:
 6. [Quad Views (settings.cfg)](#quad-views-settingscfg)
 7. [Pupil shift layer (PupilShift.ini)](#pupil-shift-layer-pupilshiftini)
 8. [Head smoothing layer (HeadSmoothing.ini)](#head-smoothing-layer-headsmoothingini)
-9. [App-only features](#app-only-features)
-10. [Removed](#removed)
-11. [Not in the integration branch](#not-in-the-integration-branch)
+9. [Head view layer (HeadView.ini)](#head-view-layer-headviewini)
+10. [App-only features](#app-only-features)
+11. [Removed](#removed)
+12. [Not in the integration branch](#not-in-the-integration-branch)
 
 ---
 
@@ -476,6 +477,22 @@ writes the file and loads the layer only while Head smoothing is on, in VR.
 | Rotation cutoff, Rotation response | [HeadSmoothing] RotMinCutoff, RotBeta; headSmoothingRotationCutoff, headSmoothingRotationBeta | 1.0 Hz, 2.0 | How steady the head is at rest, and how little it lags in a fast turn. | independent | yes | - | shipped option (off by default) |
 | Smooth the position too, Position cutoff, Position response | [HeadSmoothing] PosEnabled, PosMinCutoff, PosBeta; headSmoothingPosition, headSmoothingPositionCutoff, headSmoothingPositionBeta | 1, 0.5 Hz, 20.0 | The same for the position; off leaves it alone. | independent | yes | - | shipped option (off by default) |
 | Speed cutoff | [HeadSmoothing] DCutoff; headSmoothingSpeedCutoff | 1.0 Hz | How fast both filters notice a move. | independent | yes | - | shipped option (off by default) |
+
+---
+
+## Head view layer (HeadView.ini)
+
+The head view OpenXR layer (`native/head_view`, [HEAD_VIEW.md](HEAD_VIEW.md)). The defaults are the layer's own.
+
+| Lever (UI name) | Keys | Default | What it does | Finds DCS | 2.9.33 | Verdict | Status |
+|---|---|---|---|---|---|---|---|
+| Pivot | [Pivot] Enabled, ActiveAtStart | 0, 0 | Turns the view further than the head; on from the start or with its key. | independent | yes | - | dev-only: the app does not write it yet |
+| Pivot to the side | [Pivot] YawMultiplier, YawDeadzone, YawMaxExtra | 1.5, 8°, 120° | How much further, from where on, and how much at most. | independent | yes | - | dev-only: the app does not write it yet |
+| Pivot up and down | [Pivot] PitchMultiplier, PitchDeadzone, PitchMaxExtra | 1.5, 8°, 120° | The same for the pitch; a multiplier of 1 leaves it alone. | independent | yes | - | dev-only: the app does not write it yet |
+| Pivot feel | [Pivot] RampSeconds, Smoothing | 0.35 s, 0.2 | How softly it comes on and goes, and how closely the added turn follows the head. | independent | yes | - | dev-only: the app does not write it yet |
+| Pivot in snap views | [Pivot] ApplyToSnapViews | 0 | The head's turn is multiplied in a snap view too, measured from where the key was pressed. | independent | yes | - | dev-only: the app does not write it yet |
+| Snap views | [SnapView1] to [SnapView16] Name, Yaw, Pitch, RightCm, UpCm, ForwardCm | none | A key shows another view: its angles and how far the head moves. | independent | yes | - | dev-only: the app does not write it yet |
+| Snap view keys | [SnapView1] to [SnapView16] TransitionSeconds, Hold | 0.18 s, 0 | How long the way there takes; held or switched. | independent | yes | - | dev-only: the app does not write it yet |
 
 ---
 
