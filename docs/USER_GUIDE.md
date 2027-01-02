@@ -19,6 +19,7 @@
   - Picture: [Quad Views](#quad-views), [Frame generation](#frame-generation), [Fast head-turn compensation](#fast-head-turn-compensation), [DLSS](#dlss), [DLSS 5](#dlss-5), [Foveated Super Resolution](#foveated-super-resolution)
   - Color and vision: [Color](#color), [Light fixes](#light-fixes), [Night vision and glare](#night-vision-and-glare), [G vision](#g-vision), [Eye-focus blur](#eye-focus-blur)
   - Depth: [Far depth](#far-depth), [Depth boost](#depth-boost), [Eye distance](#eye-distance), [Pupil shift](#pupil-shift)
+  - View and head: [Head smoothing](#head-smoothing)
   - Sound: [3D headphone audio](#3d-headphone-audio)
   - Keys and panel: [In-flight keys](#in-flight-keys), [Headset panel](#headset-panel)
   - [In flight](#in-flight), [Last flight](#last-flight), [Presets](#presets)
@@ -583,6 +584,16 @@ The size and depth of the world. **From the headset** (default) gives the world 
 
 When your eyes turn, your pupils move by a few millimeters. Pupil shift lets the picture follow, so the cockpit stays still when only your eyes move. It needs eye tracking and no graphics card time. Turn it off if the cockpit moves more with it. The defaults for **Eye rotation radius** and **Lens image distance** suit most people. Key: **Ctrl+Shift+F10**.
 
+### Head smoothing
+
+Off by default. Your head is never quite still: your heart and your neck give it a small shake, and what DCS fixes to your head, above all the helmet symbols, shakes with it. Head smoothing takes that shake out. The world stays in its place. It is under **View and head**.
+
+- **Head smoothing strength**: 100 is a good start. Higher is steadier, with more lag in slow turns. It changes while you fly.
+- **Advanced** has the two filters, for turning and for moving the head. **Cutoff**: lower is steadier. **Response**: higher follows a fast move sooner.
+- In a fast turn the smoothed head is a few degrees behind yours, so a strip at the edge of the view can stay black for a moment. Raise **Rotation response** to make it smaller. **Fast head-turn compensation** covers less of it while Head smoothing is on.
+
+Turning it on or off applies at the next launch. To compare in flight, press **Alt+Shift+F9**.
+
 ### 3D headphone audio
 
 Off by default. Sounds come from their direction, in VR and on a monitor: aircraft and switches above, behind or beside you. Distance, Doppler and canopy effects stay DCS's own, and radio and intercom do not change. Use stereo headphones.
@@ -609,6 +620,7 @@ Launch DCS sets DCS's **Speaker layout** to **Stereo** while it is on. Don't use
 | **Ctrl+Shift+F10** | Pupil shift: a low beep for off, a high one for on |
 | **Alt+Shift+F8** | Far depth: one low beep for off, two high for on |
 | **Alt+Shift+F10** | Depth boost: a low beep for off, a high one for on |
+| **Alt+Shift+F9** | Head smoothing: a low beep for off, a high one for on |
 | *(none)* | Color mode: Off, Fix, Enhanced, with one, two or three beeps |
 | **Alt+Shift+F6** | 3D headphone audio |
 | **Ctrl+Alt+F11** | Starts or stops the test suite (fixed) |
@@ -736,6 +748,7 @@ While DCS runs, settings marked **Live** change within about a second. **Change 
 | DLSS 5 | on or off, Model, Intensity, Style and the corrections | the area, the working scale; on or off, when DCS started without DLSS 5 loaded |
 | Color and vision | everything | turning on what follows your eyes, when DCS started without eye tracking for it |
 | Depth | Pupil shift, Depth boost, the strength of Far depth, Eye distance while Pupil shift or Depth boost runs | turning Far depth on or off, Eye distance without them |
+| Head smoothing, when DCS started with it | the strength and everything under Advanced | turning it on or off, its key |
 | Sound | everything else | turning it on or off when DCS's speaker setting changes with it, Head tracking between frames, an ear profile imported after the launch |
 | Headset panel | position, FPS counter, Video memory | its key |
 

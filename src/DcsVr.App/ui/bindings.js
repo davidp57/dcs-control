@@ -3,14 +3,14 @@
 // the profile then holds the function's bridge key (F16 to F24, with the combination's own Ctrl, Alt and Shift), and the
 // combination is this PC's, in a file of its own. While DCS runs, a reader recognises it and presses the bridge key. What is
 // changed here waits for Launch DCS, as every setting does (state.appliedCombinations: those of the last one).
-const BRIDGE_KEYS = {diagnosticOverlayKey:127, frameGenModeKey:128, engineToggleKey:129, colorModeKey:130, neuralToggleKey:131, farDepthToggleKey:132, depthBoostToggleKey:133, pupilShiftToggleKey:134, audioToggleKey:135};
+const BRIDGE_KEYS = {diagnosticOverlayKey:127, frameGenModeKey:128, engineToggleKey:129, colorModeKey:130, neuralToggleKey:131, farDepthToggleKey:132, depthBoostToggleKey:133, pupilShiftToggleKey:134, audioToggleKey:135, headSmoothingToggleKey:136};
 const COMBO_MODIFIERS = {17:'Ctrl', 18:'Alt', 16:'Shift'}, COMBO_MAX = 4;
 /** [{key: the setting's path, code: its bridge key, inputs}] as saved on this PC. */
 let combinations = [];
 /** What a combination can sound like: the tones that come with the app, this PC's own WAV files, and the moments of each key.
  *  kept: the sounds of the keys without a combination now, for their next one. */
 let comboSounds = {tones:[], files:[], slots:{}, kept:{}};
-const isBridge = value => { const k = parseKey(value); return Boolean(k && k[0] >= 127 && k[0] <= 135); };
+const isBridge = value => { const k = parseKey(value); return Boolean(k && k[0] >= 127 && k[0] <= 136); };
 /** The combination a key value stands for, or null: an ordinary key, or none is set on this PC. */
 const combinationFor = (value, list = combinations) => isBridge(value) ? list.find(c => sameKey(c.code, value)) ?? null : null;
 const sameCombination = (a, b) => JSON.stringify(canonical([a?.inputs, a?.sounds ?? {}])) === JSON.stringify(canonical([b?.inputs, b?.sounds ?? {}]));
@@ -67,7 +67,7 @@ async function loadCombinations() { try { takeCombinations(await request('bindin
     ...[106,107,109,110,111, 32,13,9,8,27,45,46,36,35,33,34,37,38,39,40,19,145,186,187,188,189,190,191,192,219,220,221,222,226]];
 
   const OWN_BEEP = {engineToggleKey:'Key beeps under Engine Optimizations sound as well.', colorModeKey:'Key beeps under Engine Optimizations sound as well.',
-    farDepthToggleKey:'Far depth\'s own beep sounds as well.', depthBoostToggleKey:'Depth boost\'s own beep sounds as well.', pupilShiftToggleKey:'Pupil shift\'s own beep sounds as well.'};
+    farDepthToggleKey:'Far depth\'s own beep sounds as well.', depthBoostToggleKey:'Depth boost\'s own beep sounds as well.', pupilShiftToggleKey:'Pupil shift\'s own beep sounds as well.', headSmoothingToggleKey:'Head smoothing\'s own beep sounds as well.'};
   /** One line for each moment of the key: its sound, the pilot's own file, and Test. */
   function renderSounds() {
     const slots = comboSounds.slots[field.path] ?? []; el('comboSoundPart').hidden = !slots.length;

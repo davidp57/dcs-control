@@ -1,6 +1,6 @@
 // Content-gated resolution (update-robust plan §2.5): the per-module cache.
 //
-// %LOCALAPPDATA%\DcsControl\resolve\<module>-<stamp>-<sizeOfImage>-<textDigest>.json, written by the payload after a
+// %LOCALAPPDATA%\DcsControlFork\resolve\<module>-<stamp>-<sizeOfImage>-<textDigest>.json, written by the payload after a
 // full resolution. The key is the PE stamp, SizeOfImage and the digest of the code sections (pe.h TextDigest): the
 // stamp alone never selects an entry. What a hit gives is only where to look: the resolver skips the scans and runs
 // every verification again at the cached places (masked hashes, call targets, extraction agreement). If one of them
@@ -19,7 +19,7 @@ namespace resolve {
 namespace cache {
 
 constexpr int kFormat = 1;
-inline std::wstring g_dir;          // tests: their own folder; empty: %LOCALAPPDATA%\DcsControl\resolve
+inline std::wstring g_dir;          // tests: their own folder; empty: %LOCALAPPDATA%\DcsControlFork\resolve
 inline bool g_disabled = false;     // tests: no cache at all
 
 struct Key {
@@ -44,7 +44,7 @@ inline std::wstring Dir() {
   wchar_t b[MAX_PATH] = {};
   const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", b, MAX_PATH);
   if (!n || n >= MAX_PATH) return std::wstring();
-  return std::wstring(b) + L"\\DcsControl\\resolve";
+  return std::wstring(b) + L"\\DcsControlFork\\resolve";
 }
 inline std::wstring PathFor(const Key& k) {
   const std::wstring d = Dir();

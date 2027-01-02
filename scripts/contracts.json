@@ -29,7 +29,7 @@
         "native/ofxr/source/include/xrfg/dcsvr_flight_keys.h",
         "native/cheeky/source/standalone/dcsvr_flight_keys.h"
       ],
-      "sha256": "A6A66095D80AA860726093C5F65CCB0D334724F351E0E070F03CDE121BF1E1A4"
+      "sha256": "266EFF32959A79659975CAFAF9AA74574DF3BF132055C3B0D2CAECAE74986237"
     },
     {
       "name": "dcsvr_flight_press.h",

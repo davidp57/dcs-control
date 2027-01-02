@@ -35,7 +35,7 @@ static class LayerLocationTests
             {
                 var usual = $@"C:\Users\{name}\AppData\Local\DcsControl\managed";
                 var chosen = LayerLocation.Choose(usual, @"C:\ProgramData", Sid, Usable, NoShortName);
-                require(chosen.Kind == LayerFolderKind.ProgramData && chosen.Path == @"C:\ProgramData\DcsControl-" + Sid, name + ": " + chosen);
+                require(chosen.Kind == LayerFolderKind.ProgramData && chosen.Path == @"C:\ProgramData\DcsControlFork-" + Sid, name + ": " + chosen);
                 require(LayerLocation.IsAscii(chosen.Path) && chosen.Note!.Contains(usual) && chosen.Note.Contains(chosen.Path), "the log line names both folders: " + chosen.Note);
             }
         });

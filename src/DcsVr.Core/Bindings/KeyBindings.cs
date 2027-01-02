@@ -61,7 +61,7 @@ public static class BindingKeys
 /// switches between, each with a sound of its own if the pilot wants.</summary>
 public sealed record BridgeAction(string Id, string Name, int BridgeKey, Func<VrProfile, string?> Key, IReadOnlyList<SoundSlot> Sounds)
 {
-    /// <summary>In the order of the page. F16 to F24 exist in Windows and in no ordinary keyboard, and the modules inside
+    /// <summary>In the order of the block (dcsvr_flight_keys.h). F16 to F24 exist in Windows and in no ordinary keyboard, and the modules inside
     /// DCS take them as any other key.</summary>
     public static IReadOnlyList<BridgeAction> All { get; } =
     [
@@ -74,9 +74,11 @@ public sealed record BridgeAction(string Id, string Name, int BridgeKey, Func<Vr
         new("depthBoostToggleKey", "Depth boost", 0x85, p => p.DepthBoostToggleKey, SoundSlot.OnOff),
         new("pupilShiftToggleKey", "Pupil shift", 0x86, p => p.PupilShiftToggleKey, SoundSlot.OnOff),
         new("audioToggleKey", "3D audio", 0x87, p => p.AudioToggleKey, SoundSlot.OnOff),
+        // There is no F25: the next number, which Windows gives to no key of a keyboard.
+        new("headSmoothingToggleKey", "Head smoothing", 0x88, p => p.HeadSmoothingToggleKey, SoundSlot.OnOff),
     ];
     public static BridgeAction? Find(string id) => All.FirstOrDefault(a => a.Id == id);
-    public static bool IsBridgeKey(int key) => key is >= 0x7F and <= 0x87;
+    public static bool IsBridgeKey(int key) => key is >= 0x7F and <= 0x88;
 }
 
 /// <summary>One to four inputs held together, from the keyboard and any devices, for one action.</summary>

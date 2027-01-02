@@ -19,6 +19,7 @@ public sealed partial class ControlService
     /// </summary>
     public LiveApplyResult ApplyLive(VrProfile draft, InventorySnapshot inventory)
     {
+        RefuseWhileOfficialManagesDcs();
         // Every plan below is a Live one (review 04): the copied files (the DLSS 5 runtime, the components) are planned
         // by their recorded hashes without being read; the live files are checked against their record before a write.
         using var hashes = Hashing.Scope();

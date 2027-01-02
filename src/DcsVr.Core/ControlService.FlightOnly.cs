@@ -36,7 +36,7 @@ public sealed partial class ControlService
     public IReadOnlyList<string> ReturnFlightOnlySettings()
     {
         var flag = new FileInfo(FlightOnlyFlagPath);
-        return flag.Exists && flag.Length == 0 && DateTime.UtcNow - flag.LastWriteTimeUtc >= FlightOnlyGrace ? SetFlightOnlyBack("After the flight") : [];
+        return flag.Exists && flag.Length == 0 && DateTime.UtcNow - flag.LastWriteTimeUtc >= FlightOnlyGrace && OfficialRecord() is null ? SetFlightOnlyBack("After the flight") : [];
     }
 
     private IReadOnlyList<string> SetFlightOnlyBack(string when)

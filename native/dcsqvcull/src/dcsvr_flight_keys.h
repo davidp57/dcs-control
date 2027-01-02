@@ -43,6 +43,7 @@ enum Action : uint32_t {
   kDepthBoost = 6,  // depthBoostToggleKey
   kPupilShift = 7,  // pupilShiftToggleKey
   kAudio = 8,       // audioToggleKey
+  kSmoothing = 9,   // headSmoothingToggleKey
 };
 
 enum State : uint32_t {
