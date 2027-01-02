@@ -853,7 +853,7 @@ window.runWebSmoke = async function(userGuide) {
       check('The engine optimizations switch has a key of its own, Alt+Shift+F11 by default',ui.fields.find(f => f.path === 'engineToggleKey').type === 'hotkey' && ui.profile.engineToggleKey === '122:6' && k.textContent === 'Alt+Shift+F11');
       const said = await bind('engineToggleKey',120,3); check('The module test keys (Ctrl+Alt+F9 to F12) are refused for the switch',said.includes('reserved by Engine Optimizations') && ui.profile.engineToggleKey === '122:6');
       edit('engineOptimizations',was); }
-    { ui.navigate('head'); const own = ['headSmoothingStrength','headSmoothingRotationCutoff','headSmoothingPosition','headSmoothingPositionCutoff'].map(path => ui.fields.find(f => f.path === path)), off = own.map(f => f.input.disabled);
+    { ui.navigate('smoothing'); const own = ['headSmoothingStrength','headSmoothingRotationCutoff','headSmoothingPosition','headSmoothingPositionCutoff'].map(path => ui.fields.find(f => f.path === path)), off = own.map(f => f.input.disabled);
       check('View and head has Head smoothing, off, its settings greyed out with the reason and its key beside them',page === 'smoothing' && $('pageTitle').textContent === 'View and head' && !ui.profile.headSmoothing && off.every(Boolean) && $('why-headSmoothingStrength').textContent.startsWith('Turn on Head smoothing first.') && $('info-smoothing').textContent.includes('Alt+Shift+F9'));
       edit('headSmoothing',true); edit('headSmoothingPosition',false);
       check('On, they open; without the position its own two stay closed',!own[0].input.disabled && !own[1].input.disabled && own[3].input.disabled && $('input-headSmoothingStrength').value === '100');
