@@ -1,0 +1,4 @@
+# The C# tests that fail on a hosted runner without a fault in the code, one name a line, with the reason above it.
+# A test that fails on a PC too does not belong here.
+# The runner has 4 CPUs of one kind: too few for CPU Boost to move other programs away from DCS.
+While DCS runs, the CPU Boost page lists no processes and reads no GPU counters: it shows what was read before
