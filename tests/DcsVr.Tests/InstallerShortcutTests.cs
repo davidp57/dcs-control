@@ -20,8 +20,8 @@ static class InstallerShortcutTests
         public readonly string App, Menu, Desktop, Temp, Key = @"Software\DcsControlTests\setup-" + Guid.NewGuid().ToString("N");
         private readonly string _folder, _script;
         public string AppPath => Path.Combine(App, "DcsControl.exe");
-        public string MenuLink => Path.Combine(Menu, "DCS Control.lnk");
-        public string DesktopLink => Path.Combine(Desktop, "DCS Control.lnk");
+        public string MenuLink => Path.Combine(Menu, Fork.DisplayName + ".lnk");
+        public string DesktopLink => Path.Combine(Desktop, Fork.DisplayName + ".lnk");
 
         /// <param name="below">More folders between the pilot's and the installation.</param>
         public Pc(string cli, string user, string below = "")

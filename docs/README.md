@@ -7,6 +7,8 @@ Every document in the repository, grouped by who reads it. One line each. The pr
 
 - [USER_GUIDE.md](USER_GUIDE.md): every page of the app in order, what each feature costs, the in-flight keys, and what
   to do when something goes wrong. Start here.
+- [FORK.md](FORK.md): this modified version next to the official DCS Control: what is separate, what is shared, and how to
+  change from one to the other.
 - [SETUP.md](SETUP.md): installing, the guided setup, prerequisites and the headset routes.
 - [HEADSETS.md](HEADSETS.md): every headset in one table: how it connects, what works with it, and what its software offers.
 - [FIRST_FLIGHT.md](FIRST_FLIGHT.md): a careful first-test checklist for a new PC or headset.

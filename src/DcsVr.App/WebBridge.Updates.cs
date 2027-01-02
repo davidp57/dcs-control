@@ -53,7 +53,7 @@ internal sealed partial class WebBridge
         if (Installed) return AppRoot;
         try
         {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\DcsControl");
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Fork.UninstallKey);
             if (key?.GetValue("InstallLocation") is string location && Path.IsPathFullyQualified(location) && File.Exists(Path.Combine(location, "installation.json"))) return Path.GetFullPath(location);
         }
         catch (Exception e) when (e is System.Security.SecurityException or IOException or UnauthorizedAccessException or ArgumentException) { }
@@ -220,12 +220,14 @@ internal sealed partial class WebBridge
             installing = _installing || _handedOff, handedOff = _handedOff, rollingBack = _rollingBack, cancellable = _installing && !_handedOff && !_committed, rollback = RollbackView(), downloaded = _downloaded is { } d ? new { done = d.Done, total = d.Total } : null, message = _updateMessage,
             portable = !Installed, appFolder = Shown(AppRoot), installFolder = Shown(UpdateFolder()) };
     }
+    /// <summary>A modified version has no published release to go back to; the offline verification keeps its fixture's.</summary>
+    private RollbackTarget GoBackTarget() => offline ? _rollback.Target() : new(null, Fork.NoGoingBack);
     /// <summary>Go back, as Help &amp; support shows it: the version one step back (null: looked up on GitHub when asked),
     /// or why there is none; whether it starts from its defaults (no copy of its settings); and where settings set
     /// aside earlier are.</summary>
     private object RollbackView()
     {
-        var target = _rollback.Target(); var reason = target.Reason;
+        var target = GoBackTarget(); var reason = target.Reason;
         if (reason is not null && _rollback.SetAside() is { } kept)
             reason += $" Your settings from {ReleaseVersion.Parse(kept.Version)?.Short ?? kept.Version} are kept in {Shown(kept.Folder)}.";
         return new { available = reason is null, version = target.Version, @short = ReleaseVersion.Parse(target.Version)?.Short, reason, fresh = !_rollback.HasSnapshot(target.Version) };
@@ -240,7 +242,7 @@ internal sealed partial class WebBridge
     /// </summary>
     private async Task GoBack()
     {
-        var target = _rollback.Target();
+        var target = GoBackTarget();
         if (target.Reason is not null) throw new InvalidOperationException(target.Reason);
         CancellationTokenSource cancel;
         lock (_updateLock)

@@ -1,5 +1,9 @@
 # DCS Control
 
+> [!IMPORTANT]
+> This is **DCS Control (fork)**, a modified version (GPL-3.0-or-later), not the official release. The downloads, the manual
+> and the support links below belong to the official project. [What is different, and how to use both](docs/FORK.md).
+
 > Hi, I'm NIGos, and I make DCS Control.
 >
 > If it helps you, you can buy me a coffee to help cover the cost of building it. It would mean a lot to me!

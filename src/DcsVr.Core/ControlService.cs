@@ -26,23 +26,12 @@ public sealed partial class ControlService(string distributionRoot, string state
     /// frame generation profile fall back to the upstream OFXR package when the fork's DLL is missing. A release never
     /// carries it.</summary>
     public const string DevelopmentMarker = "DCSC_DEV";
-    /// <summary>%LOCALAPPDATA%\DcsControl; an installation that already keeps its state in the folder of the app's earlier
-    /// name (%LOCALAPPDATA%\DcsVrControl, before it was renamed DCS Control) goes on using it, so its record of original
-    /// files and its applied profile stay exactly where Back to stock DCS expects them. A DcsControl folder without a state
-    /// of its own does not count then: the engine module makes one in flight for the addresses it found (resolve\).
+    /// <summary>%LOCALAPPDATA%\DcsControlFork: this modified version's own folder. The official version's (DcsControl, and
+    /// DcsVrControl before its 0.5.0) are never used as this one's state (<see cref="Fork"/>).
     /// The same rule stands in native/setup/setup.cpp (StateFolders) and scripts/installer.ps1.</summary>
     public static string DefaultStateRoot => StateRootIn(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-    public static string StateRootIn(string localAppData)
-    {
-        var current = Path.Combine(localAppData, "DcsControl"); var earlier = Path.Combine(localAppData, LegacyStateFolder);
-        return Directory.Exists(earlier) && !HoldsState(current) ? earlier : current;
-    }
-    private static bool HoldsState(string folder)
-    {
-        try { return Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any(e => !Path.GetFileName(e).Equals("resolve", StringComparison.OrdinalIgnoreCase)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
-    }
-    /// <summary>The state folder's name before the app was renamed DCS Control.</summary>
+    public static string StateRootIn(string localAppData) => Path.Combine(localAppData, Fork.Id);
+    /// <summary>The official version's state folder before it was renamed DCS Control.</summary>
     public const string LegacyStateFolder = "DcsVrControl";
     /// <summary>The app's saved copy of the user's DLSS 5 runtime (state root\runtimes).</summary>
     public NeuralRuntimeStore SavedRuntime => new(Path.Combine(StateRoot, "runtimes"));
@@ -73,11 +62,9 @@ public sealed partial class ControlService(string distributionRoot, string state
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { yield break; }
         foreach (var package in candidates)
         {
-            foreach (var name in new[] { "DcsControl", LegacyStateFolder })
-            {
-                var copy = Path.Combine(package, "LocalCache", "Local", name, "transactions");
-                if (Directory.Exists(copy)) yield return copy;
-            }
+            // Never the official version's: its journals are its own.
+            var copy = Path.Combine(package, "LocalCache", "Local", Fork.Id, "transactions");
+            if (Directory.Exists(copy)) yield return copy;
         }
     }
 
@@ -355,6 +342,7 @@ public sealed partial class ControlService(string distributionRoot, string state
     /// running DCS could use the files.</summary>
     public OriginalsApply Apply(ApplyPlan plan)
     {
+        RefuseWhileOfficialManagesDcs();
         using var hashes = Hashing.Scope();
         var originals = Originals;
         var recorded = originals.Read().Files.Select(f => f.Path).ToArray();

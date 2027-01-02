@@ -16,8 +16,8 @@ BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "CompanyName", "DCS Control contributors"
-      VALUE "FileDescription", "DCS Control Setup"
-      VALUE "ProductName", "DCS Control"
+      VALUE "FileDescription", "DCS Control (fork) Setup"
+      VALUE "ProductName", "DCS Control (fork)"
       VALUE "OriginalFilename", "DcsControl-Setup.exe"
       VALUE "FileVersion", DCSC_VERSION_TEXT
       VALUE "ProductVersion", DCSC_VERSION_TEXT
