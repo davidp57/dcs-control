@@ -25,6 +25,7 @@
 #include <openxr/openxr_loader_negotiation.h>
 
 #include "../../tests/native/fake_keys.h"
+#include "../pupil_shift/dcsvr_flight_keys.h"
 #include "one_euro.hpp"
 
 namespace fs = std::filesystem;
@@ -634,6 +635,23 @@ void key(const fs::path& dll, const fs::path& work) {
     press({VK_LMENU, VK_LSHIFT, VK_F9});
     f.fly(20);
     check(!real() && f.says("key: smoothing ON"), "and the key again on");
+    {  // A combination: the app's reader hands the press over, no key is held.
+        wchar_t name[64];
+        dcsvr_flight_keys::BlockName(GetCurrentProcessId(), name);
+        HANDLE mapping = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, name);
+        auto* block = mapping ? static_cast<dcsvr_flight_keys::Block*>(MapViewOfFile(mapping, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(dcsvr_flight_keys::Block))) : nullptr;
+        constexpr auto smoothing = dcsvr_flight_keys::kSmoothing;
+        check(block && block->listening[smoothing] == 1, "the layer listens to its action");
+        if (block) {
+            InterlockedExchange(&block->pressedAt[smoothing], static_cast<LONG>(GetTickCount()));
+            InterlockedIncrement(&block->presses[smoothing]);
+            f.fly(3);
+            check(real() && block->taken[smoothing] == block->presses[smoothing], "a press handed over switches it off");
+            check((block->state[smoothing] & 0xFFFF) == 0x0101, "and the block says so");
+            UnmapViewOfFile(block);
+        }
+        if (mapping) CloseHandle(mapping);
+    }
     f.finish();
     Flight none(dll, work, "no such key", kOn, L"banana");
     none.start();
