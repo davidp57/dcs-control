@@ -55,6 +55,10 @@ out of range is brought into it, one that is no number takes the default; the lo
 The environment variable `DCSVR_SMOOTH_HOTKEY` (`virtual-key:modifiers`, as `DCSVR_PUPIL_HOTKEY`; `0:0` or absent is none)
 switches it in flight while `Enabled=1`: a high beep on, a low one off. Switching the feature on in the app undoes the key's off.
 
+The app writes the file (`src/DcsVr.Core/HeadSmoothing.cs`; the page is View and head). Its **Head smoothing strength** is no key
+here: at 200 both `MinCutoff` values are written halved, at 50 doubled, within their range. The manifest goes below every
+other layer, or right above the eye-tracker bridge, which has to stay next to the runtime. Off, nothing of it is installed.
+
 ## Checks
 
 `scripts/build-head-smoothing.ps1` builds the DLL and runs both tests. The filter's alone needs no Windows:
