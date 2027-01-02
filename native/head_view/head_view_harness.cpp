@@ -809,6 +809,7 @@ extern "C" __declspec(dllexport) XRAPI_ATTR XrResult XRAPI_CALL xrNegotiateLoade
 }
 
 int wmain(int count, wchar_t** arguments) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // a crash still says how far it came
     if (count < 3) { std::printf("head_view_harness <layer dll> <work dir>\n"); return 1; }
     const fs::path dll = fs::absolute(arguments[1]), work = fs::absolute(arguments[2]);
     before_the_instance(dll, work);
