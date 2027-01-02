@@ -304,7 +304,8 @@ internal static partial class WebVerification
             // A signed x64 DLL that is not NVIDIA's, named like the runtime: it must never become the saved copy.
             var invalidRuntime = Path.Combine(fixture,"not-nvidia/nvngx_dlssnr.dll"); Directory.CreateDirectory(Path.GetDirectoryName(invalidRuntime)!);
             File.Copy(Path.Combine(AppContext.BaseDirectory,"WebView2Loader.dll"),invalidRuntime,true);
-            await core.AddScriptToExecuteOnDocumentCreatedAsync("window.offlineFixture="+JsonSerializer.Serialize(new { neuralRuntimePath = neural, invalidRuntimePath = invalidRuntime, pimaxMode = fine ? "Fine" : "Quick", updateVersion = update.Version, notices = demoRoot is null, sofaPath = Path.Combine(sofa, "My ears.sofa"), sofaRejected = Path.Combine(sofa, "broken.sofa") })+";");
+            var sound = Path.Combine(fixture, "My sound.wav"); File.WriteAllBytes(sound, DcsVr.Core.Bindings.BindingTone.All[0].Wave());
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("window.offlineFixture="+JsonSerializer.Serialize(new { neuralRuntimePath = neural, invalidRuntimePath = invalidRuntime, pimaxMode = fine ? "Fine" : "Quick", updateVersion = update.Version, notices = demoRoot is null, soundPath = sound, sofaPath = Path.Combine(sofa, "My ears.sofa"), sofaRejected = Path.Combine(sofa, "broken.sofa") })+";");
             Log("Controller ready");
             core.NavigationStarting += (_,e) => Log("Navigation: "+e.Uri+" cancelled="+e.Cancel);
             core.ProcessFailed += (_,e) => Log("Process failed: "+e.ProcessFailedKind+" "+e.Reason);
@@ -371,7 +372,7 @@ internal static partial class WebVerification
             var screenshots = new List<object>(); var index = 0;
             // Every page of the rail, in a fixed order (the first ten as before); a page added to the rail without being
             // listed here fails the run, so no page goes without screenshots.
-            string[] shotPages = ["home","engine","boost","helpers","quad","framegen","edges","dlss","dlss5","fsr","color","lights","night","gvision","dof","far","depthboost","eyedist","pupil","smoothing","audio","keys","panel","live","flight","presets","dcs","addons","help"];
+            string[] shotPages = ["home","engine","boost","helpers","quad","framegen","edges","dlss","dlss5","fsr","color","lights","night","gvision","dof","far","depthboost","eyedist","pupil","smoothing","pivot","snapviews","audio","keys","panel","live","flight","presets","dcs","addons","help"];
             var railPages = JsonSerializer.Deserialize<string[]>(JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("JSON.stringify(window.UI.sections.flatMap(s => s.tabs.length ? s.tabs : [s.id]))"))!)!;
             if (railPages.Except(shotPages).ToArray() is { Length: > 0 } unlisted) throw new IOException("Pages without screenshots: " + string.Join(", ", unlisted));
             await core.ExecuteScriptAsync("window.screenshotDraft=window.dcsUi.draft();");
@@ -412,15 +413,15 @@ internal static partial class WebVerification
                 }
                 await core.ExecuteScriptAsync("document.getElementById('scrollArea').scrollTop=0;");
                 {
-                    // The diagnostic panel key recording, with Ctrl+Shift held.
-                    await core.ExecuteScriptAsync("(()=>{const ui=window.dcsUi;ui.navigate('keys');const key=document.getElementById('input-diagnosticOverlayKey');key.click();window.dispatchEvent(new KeyboardEvent('keydown',{keyCode:17,ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true}));document.getElementById('setting-diagnosticOverlayKey').scrollIntoView({block:'center'});})()");
-                    await Task.Delay(80);
-                    var raw = await core.ExecuteScriptAsync("JSON.stringify({overflow:document.documentElement.scrollWidth>innerWidth,footerVisible:document.getElementById('launch').getBoundingClientRect().bottom<=innerHeight,headerVisible:document.querySelector('.top').getBoundingClientRect().top>=0,capturing:document.getElementById('input-diagnosticOverlayKey').classList.contains('capturing'),viewport:[innerWidth,innerHeight]})");
+                    // Bind & Sound of the diagnostic panel key, showing what is pressed: all of it fits, its body scrolls.
+                    await core.ExecuteScriptAsync("(()=>{const ui=window.dcsUi;ui.navigate('keys');ui.revealSetting(ui.fields.find(f=>f.path==='diagnosticOverlayKey'));window.comboEditor.open(ui.fields.find(f=>f.path==='diagnosticOverlayKey'));document.getElementById('comboShow').click();})()");
+                    await Task.Delay(400);
+                    var raw = await core.ExecuteScriptAsync("JSON.stringify({overflow:document.documentElement.scrollWidth>innerWidth,footerVisible:document.getElementById('launch').getBoundingClientRect().bottom<=innerHeight,headerVisible:document.querySelector('.top').getBoundingClientRect().top>=0,showing:window.comboEditor.mode==='show'&&document.getElementById('comboSave').getBoundingClientRect().bottom<=innerHeight,viewport:[innerWidth,innerHeight]})");
                     using var parsed = JsonDocument.Parse(JsonSerializer.Deserialize<string>(raw)!);
-                    if (parsed.RootElement.GetProperty("overflow").GetBoolean() || !parsed.RootElement.GetProperty("capturing").GetBoolean() || !parsed.RootElement.GetProperty("footerVisible").GetBoolean()) throw new IOException("Key capture layout failed.");
+                    if (parsed.RootElement.GetProperty("overflow").GetBoolean() || !parsed.RootElement.GetProperty("showing").GetBoolean() || !parsed.RootElement.GetProperty("footerVisible").GetBoolean()) throw new IOException("Bind & Sound layout failed.");
                     var shot = index++; var path = output+$"-{shot}.png"; await using (var stream = File.Create(path)) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
-                    screenshots.Add(new { index=shot,page="osd-key-capture",width,height,scale,scrolled=false,path,layout=parsed.RootElement.Clone() });
-                    await core.ExecuteScriptAsync("window.dispatchEvent(new KeyboardEvent('keydown',{keyCode:27,bubbles:true,cancelable:true}));");
+                    screenshots.Add(new { index=shot,page="osd-key-bind",width,height,scale,scrolled=false,path,layout=parsed.RootElement.Clone() });
+                    await core.ExecuteScriptAsync("document.getElementById('comboCancel').click();");
                 }
                 await core.ExecuteScriptAsync("window.setupWizard.open(); window.setupWizard.choose({route:'Pimax',features:{quad:false,dlss:false,framegen:false,boost:false}});");
                 for (var stage = 0; stage < 2; stage++)

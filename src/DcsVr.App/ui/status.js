@@ -156,6 +156,7 @@ function updateControls() {
   if ($('colorTuneTip')) $('colorTuneTip').hidden = !profile || profile.desktop || profile.colorMode !== 'Off';
   // 3D audio: the HRTF choices, the chosen set's report, what it still needs; Small, Medium and Large follow the switch.
   renderHrtfOptions(); renderHrtfReport();
+  renderHeadView();
   document.querySelectorAll('#headPresets [data-head]').forEach(b => { b.disabled = busy || !profile.binauralAudio; b.setAttribute('aria-pressed', String(Number(b.dataset.head) === Number(profile.headCircumferenceCm))); });
   // Pimax native exists only on the Pimax route and cannot host the focus adapter DLSS needs.
   const native = $('input-quadViews').querySelector('[value=PimaxNative]'); native.disabled = !nativeAllowed(profile);
@@ -220,7 +221,7 @@ function updateControls() {
   launcher.element.classList.toggle('clamped', blocked);
   if (blocked && !profile.keepDcsLauncher) { launcher.input.disabled = true; launcher.element.classList.add('inactive'); }
   renderNavigation(); showReasons(); renderAdvanced();
-  fields.filter(f => f.type === 'hotkey').forEach(f => { if (!f.input.classList.contains('capturing')) showHotkey(f); });
+  fields.filter(f => f.type === 'hotkey').forEach(f => showHotkey(f));
   renderDashboard();
   const live = state?.activeRoute?.route;
   renderRoutes(live);
@@ -315,7 +316,7 @@ const normPath = p => String(p || '').trim().replace(/\//g,'\\').replace(/\\+$/,
 const samePath = (a, b) => !normPath(a) || !normPath(b) || normPath(a) === normPath(b);
 function matchesApplied() {
   return Boolean(profile && state?.launchReady && state.appliedDraft && JSON.stringify(canonical(profile)) === JSON.stringify(canonical(state.appliedDraft))
-    && samePath(dcs, state.appliedDcs) && samePath(options, state.appliedOptions));
+    && samePath(dcs, state.appliedDcs) && samePath(options, state.appliedOptions) && !pendingCombinations().length);
 }
 /** The one status line: what Launch DCS will do now. */
 function launchState() {

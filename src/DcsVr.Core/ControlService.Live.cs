@@ -5,6 +5,8 @@ public sealed partial class ControlService
 {
     /// <summary>What Live mode wrote since the launch (<see cref="LiveRecordStore"/>).</summary>
     private LiveRecordStore LiveRecords => new(StateRoot);
+    /// <summary>The settings in effect in the running DCS: the applied ones with those Live mode wrote since.</summary>
+    public VrProfile InFlight(AppliedProfile applied) => JsonData.Deserialize<VrProfile>(LiveRecords.InEffect(applied).ToJsonString());
 
     /// <summary>
     /// Live mode: writes now, also while DCS runs, the settings its components re-read in flight (<see cref="LiveSettings"/>).
@@ -36,7 +38,13 @@ public sealed partial class ControlService
         // Follow the head the head pose (PupilShift.ini [HeadPose], read when DCS starts VR), and DCS's speaker layout
         // unless options.lua already has Stereo (none is Auto: Launch DCS writes Stereo into DCS's sound settings, which
         // DCS reads at start). Otherwise Binaural=1 waits with them for the next launch.
-        var launchDraft = draft.ForLaunch();
+        // A key set to a combination waits: the program that reads the devices takes it at the next launch, and until then
+        // nothing would press its bridge key. The function keeps the key it has in flight, unless another one has that now.
+        var effective = LiveRecords.InEffect(applied);
+        var inFlight = JsonData.Deserialize<VrProfile>(effective.ToJsonString());
+        var combined = WaitingCombinations(draft, inFlight);
+        var keyed = combined.Length > 0 ? Revert(draft, inFlight, combined) : draft;
+        var launchDraft = keyed.ForLaunch();
         // Generated frames (Auto, 2X, 3X; GitHub #68): live only where the installed OFXR switches from its live watcher
         // and the session started able to switch. DCS's frame limit (options.lua graphics.maxFPS) follows the mode, and
         // DCS reads it at start: a new mode goes live only while the limit DCS runs with lets it render what the mode
@@ -57,7 +65,7 @@ public sealed partial class ControlService
         var live = inventory with { DcsRunning = false };
         // Keep the Lua hook as deployed. Switching head focus live changes only the Quad Views settings. Fast head-turn compensation is
         // planned as DCS started too: OFXR, loaded for it alone, stays until DCS closes (EdgeLead.InFlight writes the switch).
-        var liveDraft = draft with { QuadHeadFocus = applied.Profile.QuadHeadFocus, HeadTurnCompensation = applied.Profile.HeadTurnCompensation };
+        var liveDraft = keyed with { QuadHeadFocus = applied.Profile.QuadHeadFocus, HeadTurnCompensation = applied.Profile.HeadTurnCompensation };
         // DLSS 5 loaded with this DCS: planned on or off as it started, and only its own switch changes in Cheeky's file below.
         var neuralSwitch = LiveSettings.NeuralSwitches(applied.Profile, journal);
         if (neuralSwitch) liveDraft = AsLoaded(liveDraft, applied.Profile, journal);
@@ -70,9 +78,11 @@ public sealed partial class ControlService
         // What is in effect now (before this write): the applied profile with the settings written live since (R148: not
         // profile.json alone, which keeps the launched values, so a setting written live earlier is not "waiting" when
         // another change in its file waits, and one held back is "waiting" even when the draft is profile.json again).
-        var effective = LiveRecords.InEffect(applied);
-        var effectLaunch = JsonData.Deserialize<VrProfile>(effective.ToJsonString()).ForLaunch();
-        var available = LiveSettings.AvailableFields(applied.Profile, journal, inventory.DcsSettings).ToHashSet(StringComparer.Ordinal);
+        var effectLaunch = inFlight.ForLaunch();
+        var plannedHeadView = journal.Entries.Any(e => Path.GetFileName(e.Path).Equals(HeadViewLayer.IniName, StringComparison.OrdinalIgnoreCase));
+        var available = LiveSettings.AvailableFields(applied.Profile, journal, inventory.DcsSettings).Except(combined)
+            // The tags go by one change alone. Together the two switches of the head view and its list can do more: the plan of its file decides.
+            .Union(plannedHeadView ? LiveSettings.Fields.Where(f => f.Kind == LiveSettings.Kind.HeadView).Select(f => f.Name) : []).ToHashSet(StringComparer.Ordinal);
         var edges = (available.Contains("headTurnCompensation") ? launchDraft : effectLaunch).UsesHeadTurnCompensation;
         // The frame generation Fine-tune options run while the engine module does not run Canopy frame and aircraft trails
         // (VrProfile.UsesFrameGenFineTune). The module runs the draft's choice once DcsQvCull.ini is written live (it comes
@@ -305,6 +315,14 @@ public sealed partial class ControlService
         return outcomes;
     }
 
+    /// <summary>The in-flight keys written live whose combination (a bridge key) is not the one in effect. Not one whose key in
+    /// effect is another function's in the draft: two functions never have one key.</summary>
+    internal static string[] WaitingCombinations(VrProfile draft, VrProfile inEffect)
+    {
+        static bool Same(string? a, string? b) => NeuralHotkeys.TryParse(a, out var x) && NeuralHotkeys.TryParse(b, out var y) ? !x.IsOff && x == y : a is not null && a == b;
+        return [.. Bindings.BridgeAction.All.Where(a => LiveSettings.Find(a.Id) is not null && NeuralHotkeys.TryParse(a.Key(draft), out var wanted) && Bindings.BridgeAction.IsBridgeKey(wanted.VirtualKey)
+            && !Same(a.Key(draft), a.Key(inEffect)) && !Bindings.BridgeAction.All.Any(o => o != a && Same(o.Key(draft), a.Key(inEffect)))).Select(a => a.Id)];
+    }
     /// <summary><paramref name="draft"/> with <paramref name="settings"/> set back to the applied profile's values.</summary>
     private static VrProfile Revert(VrProfile draft, VrProfile applied, IEnumerable<string> settings)
     {

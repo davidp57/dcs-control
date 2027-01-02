@@ -19,7 +19,7 @@
   - Picture: [Quad Views](#quad-views), [Frame generation](#frame-generation), [Fast head-turn compensation](#fast-head-turn-compensation), [DLSS](#dlss), [DLSS 5](#dlss-5), [Foveated Super Resolution](#foveated-super-resolution)
   - Color and vision: [Color](#color), [Light fixes](#light-fixes), [Night vision and glare](#night-vision-and-glare), [G vision](#g-vision), [Eye-focus blur](#eye-focus-blur)
   - Depth: [Far depth](#far-depth), [Depth boost](#depth-boost), [Eye distance](#eye-distance), [Pupil shift](#pupil-shift)
-  - View and head: [Head smoothing](#head-smoothing)
+  - View and head: [Head smoothing](#head-smoothing), [Pivot](#pivot), [Snap views](#snap-views), [Coming from VectorXR](#coming-from-vectorxr)
   - Sound: [3D headphone audio](#3d-headphone-audio)
   - Keys and panel: [In-flight keys](#in-flight-keys), [Headset panel](#headset-panel)
   - [In flight](#in-flight), [Last flight](#last-flight), [Presets](#presets)
@@ -592,7 +592,58 @@ Off by default. Your head is never quite still: your heart and your neck give it
 - **Advanced** has the two filters, for turning and for moving the head. **Cutoff**: lower is steadier. **Response**: higher follows a fast move sooner.
 - In a fast turn the smoothed head is a few degrees behind yours, so a strip at the edge of the view can stay black for a moment. Raise **Rotation response** to make it smaller. **Fast head-turn compensation** covers less of it while Head smoothing is on.
 
-Turning it on or off applies at the next launch. To compare in flight, press **Alt+Shift+F9**.
+Turning it on or off applies at the next launch. To compare in flight, press **Alt+Shift+F9**. Its key is one key of the keyboard, not a joystick button.
+
+### Pivot
+
+Off by default and not flown much yet. Past a small angle, the deadzone, your view turns further than your head, so you can check six without turning all the way round. It is under **View and head**.
+
+1. Turn on **Pivot**.
+2. Under **Keys**, press **Bind** beside **Pivot key** and choose a key or a joystick button. One press turns it on, the next one off. With **On when DCS starts** you need no key. **Hold pivot key** turns it on only while you hold it. You can have both keys.
+3. Press **Launch DCS**.
+
+- **Sideways multiplier** and **Up and down multiplier**: at 2, each degree past the deadzone counts twice. 1 adds nothing.
+- **Advanced** has the deadzones, the most it may add, how long it takes to come on, and its smoothing.
+- If the pivot is already on, **Hold pivot key** turns it off while you hold it. Give that key buttons that no long or double press uses.
+- **Set origin** makes ahead where you sit and look now, for the pivot and the snap views. **Release origin** goes back to the headset's own.
+- The values change while DCS runs. Your keys are this PC's, for every preset, and a changed one works from the next launch.
+- Only one function may turn your view: **Launch DCS** refuses Pivot or Snap views together with **Keep VectorXR head rotation**. XRNeckSafer adds to them as well, so turn it off for DCS.
+- Never flown together with **Fast head-turn compensation**: Checks warns about it.
+
+### Snap views
+
+Off by default. A key moves your view to a place you set, such as a display or the left panel, and back. You need no Pivot for it. It is under **View and head**.
+
+1. Press **Add a view** and give it a name. The first one turns Snap views on.
+2. Press **Bind** and choose its key or joystick button.
+3. Set where it looks (**Sideways**, **Up and down**) and how far your head moves (**Move right**, **Move up**, **Move forward**). Right, up and forward are positive. All of it counts from ahead.
+4. Press **Launch DCS**. The values then change while DCS runs, so you can set a view while you look at it.
+
+- One press shows the view and the next one ends it. With **Only while its key is held** it lasts while you hold the key. Give such a view buttons that no long or double press uses.
+- You can have up to 16. Another view's key goes straight there.
+- **Also in snap views**, under Pivot, lets the pivot go on in a snap view.
+
+### Coming from VectorXR
+
+Pivot and Snap Views work as in VectorXR, with the same units and signs, so you can copy the numbers. In VectorXR, open Pivot and the profile for DCS, and copy:
+
+| In VectorXR | Here |
+|---|---|
+| Yaw: Multiplier, Deadzone, Max Extra | Sideways multiplier, Sideways deadzone, Most added sideways |
+| Pitch: Multiplier, Deadzone, Max Extra | Up and down multiplier, Up and down deadzone, Most added up and down |
+| Smoothing | Pivot smoothing |
+| Activation Ramp | Fade time |
+| Always active | On when DCS starts |
+| Enhanced Motion in Snap Views | Also in snap views |
+| A snap view's Yaw, Pitch | Sideways, Up and down |
+| Its position: right, up, forward (cm) | Move right, Move up, Move forward |
+| Its Transition | Time to get there |
+| Pivot: a control on Toggle, or on Hold | **Pivot key**, or **Hold pivot key** |
+| A snap view: a control on Hold, or on Toggle | **Only while its key is held** on, or off |
+
+The same numbers are in VectorXR's file `%LOCALAPPDATA%\VectorXR\config\settings.json`, under `pivotxr`. Then press **Bind** for each key and press the buttons again: VectorXR's buttons are not copied. At the end, turn off **Keep VectorXR head rotation**.
+
+Not here: several controls for one view, Stepped mode, Deadzone Transition, a multiplier for each direction, moving the head with the turn, and nudges.
 
 ### 3D headphone audio
 
@@ -614,7 +665,7 @@ Launch DCS sets DCS's **Speaker layout** to **Stereo** while it is on. Don't use
 | Key (default) | What it does |
 | --- | --- |
 | **Alt+Shift+F12** | Headset panel on or off |
-| *(none)* | Frame generation: Native, Auto, 2× in turn |
+| *(none)* | Frame generation: Native, Auto, 2×, 3× in turn |
 | **Alt+Shift+F11** | Engine Optimizations: one beep for off, two for on |
 | **Ctrl+Shift+F12** | DLSS 5 |
 | **Ctrl+Shift+F10** | Pupil shift: a low beep for off, a high one for on |
@@ -625,9 +676,28 @@ Launch DCS sets DCS's **Speaker layout** to **Stereo** while it is on. Don't use
 | **Alt+Shift+F6** | 3D headphone audio |
 | **Ctrl+Alt+F11** | Starts or stops the test suite (fixed) |
 
-Click a key, then press the new one. Esc cancels, Backspace clears. Keys need Ctrl, Alt or Shift, except F-keys, Pause, Scroll Lock, Insert, Home, End, Page Up and Page Down. A combination DCS uses by default is accepted with a note. Ctrl+Alt with F8 to F12, Page Up or Page Down is reserved.
+**Bind & Sound** beside a key assigns it. While this page is open, a key or combination lights up when you hold it, so you can check it without DCS. This shows that DCS Control reads it, not that DCS answered. A key alone needs Ctrl, Alt or Shift, except F-keys, Pause, Scroll Lock, Insert, Home, End, Page Up and Page Down. A combination DCS uses by default is accepted with a note. Ctrl+Alt with F8 to F12, Page Up or Page Down is reserved.
 
-The **headset panel key** and the **frame generation key** can be a joystick or HOTAS button. Of two identical sticks, the first one works.
+**Bind & Sound** takes one key or button, or up to four joystick buttons, hat directions and keys held together, from one device or several. It works when the last one goes down, in any order, but not while another of Ctrl, Alt and Shift is held. If one of its buttons also has a function alone, press the one at the end of the list last.
+
+- **Record all together**: hold everything, then let go.
+- **Record last only**: the same, but only what you pressed last is kept. For a controller whose own modifier already changes the button.
+- **Or build it one by one**: choose the device and its button, or the keyboard and its key, and press **Add**. **Show what I press** names the button, hat direction or key you press and picks it in the lists; nothing is added until you press **Add**.
+- **On / Off**, beside the title: Off leaves the function without a key, and the page says **Not assigned**. What you had is kept for when you turn it on again.
+
+**Press** chooses how it is pressed: a press, a **long press** or a **double press**. The same buttons can have a function for each.
+
+- A long press works once you have held it for 500 ms; you can set 200 to 2000. A double press works when the second press comes within 300 ms of the first; you can set 100 to 1000. The times are the same for all keys.
+- When the same buttons also have a long press, the normal press works when you let go. When they have a double press, it works once the time for the second press is over. Without one of these a press works at once.
+- A modifier counts when you press the button. Pressing or letting go of the modifier after that changes nothing.
+
+**Sound** gives the combination a sound, none by default. Choose one from the list, or **Browse** for a WAV file of your own: DCS Control keeps a copy. **Test** plays it.
+
+- Each key has one for **On** and one for **Off**; Color mode has one for Off, Fix and Enhanced, and Frame generation one for Native, Auto, 2× and 3×. It plays only when that part confirms the change inside DCS, so it always tells the real state.
+
+Sounds play on Windows' default sound device and belong to this PC, as the combinations do. The beeps the features have of their own stay: **Key beeps** turns off those of Engine Optimizations and Color mode.
+
+× takes one out, and **Remove combination** brings back the default key. The sounds belong to the key, not to its buttons: they stay when you change the combination, and come back with the next one after you remove it. If another in-flight key already has what you press, the window says which one. When one combination is part of a longer one, the longer one wins. A combination belongs to this PC, not to the preset: on another PC the preset shows the key alone (F16 to F24), which works there too. What you change here waits for **Launch DCS** or **Apply only**, as every setting does, also while DCS runs. A combination works in a DCS launched from DCS Control or its command line. While DCS runs a small program reads the devices and presses that key; it ends with DCS. Its log is `%LOCALAPPDATA%\DcsControl\bindings\reader.log`; it names the combinations used, never what is typed.
 
 **AltGr** counts as Alt. A key with Shift and Ctrl or Alt also works while another window, such as a kneeboard, is in front of DCS. Any other key you choose, and a joystick button, work only with DCS in front.
 
@@ -736,6 +806,7 @@ While DCS runs, settings marked **Live** change within about a second. **Change 
 | Color and vision | everything | turning on what follows your eyes, when DCS started without eye tracking for it |
 | Depth | Pupil shift, Depth boost, the strength of Far depth, Eye distance while Pupil shift or Depth boost runs | turning Far depth on or off, Eye distance without them |
 | Head smoothing, when DCS started with it | the strength and everything under Advanced | turning it on or off, its key |
+| Pivot and Snap views, when DCS started with one of them | every value, a view added or deleted | turning the last one off, their keys |
 | Sound | everything else | turning it on or off when DCS's speaker setting changes with it, Head tracking between frames, an ear profile imported after the launch |
 | Headset panel | position, FPS counter, Video memory | its key |
 

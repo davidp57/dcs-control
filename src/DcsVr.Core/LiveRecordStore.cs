@@ -9,7 +9,8 @@ internal sealed class LiveRecordStore(string stateRoot)
     /// (<see cref="LiveStamps"/>). Launch DCS (a new journal) or anything else that rewrites a live file makes its
     /// values void for that file: then profile.json's values count, as before the record existed.</summary>
     public sealed record LiveRecord(string JournalId, Dictionary<string, string> Values, Dictionary<string, string> Stamps);
-    private string FilePath => Path.Combine(stateRoot, "live.json");
+    private string FilePath => PathIn(stateRoot);
+    internal static string PathIn(string stateRoot) => Path.Combine(stateRoot, "live.json");
 
     /// <summary>A live file's record in the journal: its installed hash, or for a file its component also writes
     /// (Cheeky), its owned values (Cheeky's own saves change the hash, not those).</summary>

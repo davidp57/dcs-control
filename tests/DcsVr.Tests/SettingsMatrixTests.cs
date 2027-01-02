@@ -90,7 +90,7 @@ static partial class SettingsMatrixTests
         Component("dcsqvcull/" + "dcs_cpu_opt.dll", "MZ cpu opt (fixture)");
         { var payload = Make(root, name + "/dist/components/dcsqvcull/DcsQvCullPayload.dll", ""); File.WriteAllBytes(payload, [.. PayloadWithHrtf(), .. live ? Encoding.Unicode.GetBytes("EdgeRepairLightMotion toggle_dlss.flag LampLight CockpitSpaceFamily") : []]); AtomicFile.WriteText(payload + ".sha256", Hashing.FileSha256(payload)); }
         Component("pupilshift/XR_APILAYER_DCSVR_pupil_shift.dll", "MZ pupil shift (fixture)");
-        Component("headsmoothing/" + HeadSmoothingLayer.DllName, "MZ head smoothing (fixture)");
+        Component("headsmoothing/" + HeadSmoothingLayer.DllName, "MZ head smoothing (fixture)"); Component("headview/" + HeadViewLayer.DllName, "MZ head view (fixture)");
         // Quad Views: the bundled provider's own manifest and settings.cfg, a fixture library (never loaded).
         var quadSource = Path.Combine(workspace, "external/quadviews/bin/x64/Release");
         var manifest = File.Exists(Path.Combine(quadSource, "openxr-api-layer.json")) ? File.ReadAllText(Path.Combine(quadSource, "openxr-api-layer.json"))
@@ -228,6 +228,9 @@ static partial class SettingsMatrixTests
             else if (type == typeof(IReadOnlyList<string>))
                 foreach (var (label, v) in new (string, string[])[] { ("empty", []), ("one", ["notepad"]), ("DCS", ["DCS"]), ("wildcard", ["*"]), ("blank", [" "]) })
                     variants.Add(($"{name}={label}", p => Set(p with { CpuBoost = true, FreeVram = true }, prop, v)));
+            else if (type == typeof(IReadOnlyList<SnapView>))
+                foreach (var (label, v) in new (string, SnapView[])[] { ("empty", []), ("one", [new(1, "Left console", -65.5, -30, -5, 2.5, 10, .25, true)]), ("slot 0", [new(0)]), ("twice", [new(1), new(1)]), ("out of range", [new(1, Yaw: 200)]) })
+                    variants.Add(($"{name}={label}", p => p with { SnapViews = true, SnapViewList = v }));
             else throw new Exception($"The settings matrix does not vary {name} ({type.Name}): add it to SettingsMatrixTests.Variants");
         }
         notes.Add("numbers no profile check bounds (written as given or clamped by the writer): " + (unbounded.Count == 0 ? "none" : string.Join(", ", unbounded)));
@@ -248,7 +251,7 @@ static partial class SettingsMatrixTests
 
     static readonly Dictionary<string, string> WriterOf = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["DcsQvCull.ini"] = "DcsQvCull", ["PupilShift.ini"] = "PupilShift", ["CheekyFoveatedDLSS.ini"] = "Cheeky", ["ofxr_bridge.ini"] = "Ofxr", ["settings.cfg"] = "QuadViews", ["HeadSmoothing.ini"] = "HeadSmoothing",
+        ["DcsQvCull.ini"] = "DcsQvCull", ["PupilShift.ini"] = "PupilShift", ["CheekyFoveatedDLSS.ini"] = "Cheeky", ["ofxr_bridge.ini"] = "Ofxr", ["settings.cfg"] = "QuadViews", ["HeadSmoothing.ini"] = "HeadSmoothing", ["HeadView.ini"] = "HeadView",
     };
     static readonly HashSet<string> CpuOptKeys = ["DcsCpuOpt\tEnabled", "DcsCpuOpt\tZlibInflateOpt", "DcsCpuOpt\tTerrainLookupOpt", "DcsCpuOpt\tTransportRouteOpt", "DcsCpuOpt\tLowPowerPacer", "DcsCpuOpt\tSoundCull"];
     static readonly System.Text.RegularExpressions.Regex LocalNumber = new(@"^[-−]?\d+,\d+$|^[-−]?\d{1,3}(\u00a0|\u202f)\d{3}(,\d+)?$|−", System.Text.RegularExpressions.RegexOptions.Compiled);
@@ -291,7 +294,7 @@ static partial class SettingsMatrixTests
 
     /// <summary>The five writers' output for a profile.</summary>
     static string[] Writers(VrProfile p) =>
-        [ConfigurationWriters.Cheeky(p), ConfigurationWriters.DcsQvCull(p, "C:/cache", emulatedListsMatter: true, null, 0.9), ConfigurationWriters.Ofxr(p, "C:/bin"), ConfigurationWriters.PupilShift(p, 64.5), ConfigurationWriters.QuadViews(p), HeadSmoothingLayer.Ini(p)];
+        [ConfigurationWriters.Cheeky(p), ConfigurationWriters.DcsQvCull(p, "C:/cache", emulatedListsMatter: true, null, 0.9), ConfigurationWriters.Ofxr(p, "C:/bin"), ConfigurationWriters.PupilShift(p, 64.5), ConfigurationWriters.QuadViews(p), HeadSmoothingLayer.Ini(p), HeadViewLayer.Ini(p)];
 
     // ---- The matrix ---------------------------------------------------------------------------------------------------
 
@@ -473,7 +476,7 @@ static partial class SettingsMatrixTests
             }
             return CheckIni(what, WriterOf.GetValueOrDefault(file) ?? "CpuOpt", text, known, problem);
         }
-        var cheeky = Ini("CheekyFoveatedDLSS.ini"); var engine = Ini("DcsQvCull.ini"); var ofxr = Ini("ofxr_bridge.ini"); var pupil = Ini("PupilShift.ini"); var quad = Ini("settings.cfg"); Ini("DcsCpuOpt.ini"); Ini("HeadSmoothing.ini");
+        var cheeky = Ini("CheekyFoveatedDLSS.ini"); var engine = Ini("DcsQvCull.ini"); var ofxr = Ini("ofxr_bridge.ini"); var pupil = Ini("PupilShift.ini"); var quad = Ini("settings.cfg"); Ini("DcsCpuOpt.ini"); Ini("HeadSmoothing.ini"); Ini("HeadView.ini");
         // Every JSON file parses; every layer named for the launch has its manifest in the profile's layer folder, and
         // every manifest there is named.
         var manifests = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -504,6 +507,7 @@ static partial class SettingsMatrixTests
         Present("ofxr_bridge.ini", launch.FrameGen != FrameGeneration.Off || launch.UsesHeadsetPanel || launch.UsesHeadTurnCompensation);
         Present("PupilShift.ini", launch.UsesPerceptionLayer);
         Present("HeadSmoothing.ini", launch.UsesHeadSmoothing);
+        Present("HeadView.ini", launch.UsesHeadView);
         Present("DcsQvCull.ini", launch.UsesEngineModule);
         Present("DcsCpuOpt.ini", launch.UsesCpuOpt && launch.UsesEngineModule);
         // A route that cannot run an option: it is off in the files.

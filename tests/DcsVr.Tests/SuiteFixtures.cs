@@ -150,7 +150,7 @@ static partial class Suite
         Component("dcsqvcull/DcsQvCull.dll", "MZ engine loader (fixture)"); Component("dcsqvcull/DcsQvCull.lua", "-- engine hook (fixture)");
         { var payloadFile = Make(prefix + "/dist/components/dcsqvcull/DcsQvCullPayload.dll", ""); File.WriteAllBytes(payloadFile, PayloadFixture()); AtomicFile.WriteText(payloadFile + ".sha256", Hashing.FileSha256(payloadFile)); }
         Component("pupilshift/XR_APILAYER_DCSVR_pupil_shift.dll", "MZ pupil shift (fixture)");
-        Component("headsmoothing/" + HeadSmoothingLayer.DllName, "MZ head smoothing (fixture)");
+        Component("headsmoothing/" + HeadSmoothingLayer.DllName, "MZ head smoothing (fixture)"); Component("headview/" + HeadViewLayer.DllName, "MZ head view (fixture)");
         var quad = Path.Combine(dist, "components/quadviews"); Directory.CreateDirectory(quad);
         foreach (var file in new[] { "XR_APILAYER_MBUCCHIA_quad_views_foveated.dll", "openxr-api-layer.json", "settings.cfg" })
         { File.Copy(Path.Combine(workspace, "external/quadviews/bin/x64/Release", file), Path.Combine(quad, file)); File.WriteAllText(Path.Combine(quad, file + ".sha256"), Hashing.FileSha256(Path.Combine(quad, file))); }

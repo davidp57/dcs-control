@@ -17,7 +17,9 @@ static class LiveTests
                 Require(json.ContainsKey(field.Name), "not a profile setting: " + field.Name);
                 // DLSS improvements' parts: one field each, built from the catalog (DlssParts.All).
                 Require(System.Text.RegularExpressions.Regex.IsMatch(app + catalog, @"field\('" + field.Name + "'|\\b" + field.Name + @": \{name:'[^\n]*needs:")
-                    || DlssParts.All.Any(x => x.Json == field.Name) && app.Contains("DLSS_PART_LIST.forEach(x => field(x.json, ", StringComparison.Ordinal), "no interface field: " + field.Name);
+                    || DlssParts.All.Any(x => x.Json == field.Name) && app.Contains("DLSS_PART_LIST.forEach(x => field(x.json, ", StringComparison.Ordinal)
+                    // The snap views: cards of their own (headview.js), not one field.
+                    || field.Name == "snapViewList" && app.Contains("profile.snapViewList = ", StringComparison.Ordinal), "no interface field: " + field.Name);
                 Require(field.In.Length > 0 && field.In.All(LiveSettings.Files.Contains), field.Name);
             }
             Require(LiveSettings.Fields.Select(f => f.Name).Distinct().Count() == LiveSettings.Fields.Count, "listed twice");

@@ -17,7 +17,7 @@ public static class LiveSettings
     public const string QuadFile = "settings.cfg";
     public const string FlowFile = "ofxr_bridge.ini";
     public const string NeuralFile = "CheekyFoveatedDLSS.ini";
-    public static IReadOnlyList<string> Files { get; } = [EngineFile, PupilFile, QuadFile, FlowFile, NeuralFile, HeadSmoothingLayer.IniName];
+    public static IReadOnlyList<string> Files { get; } = [EngineFile, PupilFile, QuadFile, FlowFile, NeuralFile, HeadSmoothingLayer.IniName, HeadViewLayer.IniName];
 
     /// <summary>The keys of a live file that differ from the installed one because the profile changed. [Model]
     /// RecordersEmulatedLists also follows the module's log (<see cref="EngineOptimizations.EmulatedListsMatter(string?)"/>),
@@ -52,8 +52,9 @@ public static class LiveSettings
     /// FgMode: OFXR's generated-frame mode (Auto, fixed 2X or 3X), with NVIDIA frame generation and an OFXR that takes it
     /// from its live watcher (<see cref="FgModeInstalled"/>), when the session can switch (<see cref="FgModeSwitchable"/>).
     /// Edges: Fast head-turn compensation, whenever an OFXR that has it runs (<see cref="EdgeLeadInstalled"/>); a part of it may wait for the
-    /// next start (<see cref="PartlyFields"/>). Smoothing: the head smoothing layer's values, while it runs.</summary>
-    public enum Kind { Engine, Visual, Pupil, Quad, Flow, Neural, Panel, Audio, Dlss, FgMode, Edges, Smoothing }
+    /// next start (<see cref="PartlyFields"/>). Smoothing: the head smoothing layer's values, while it runs.
+    /// HeadView: the pivot and the snap views, while their layer runs; their keys are no settings of the profile.</summary>
+    public enum Kind { Engine, Visual, Pupil, Quad, Flow, Neural, Panel, Audio, Dlss, FgMode, Edges, Smoothing, HeadView }
 
     /// <summary>A live setting: its profile property (camelCase, as in profile.json and the interface's field ids) and the
     /// component files it lives in. A setting in two files is live only while both components run.</summary>
@@ -69,6 +70,7 @@ public static class LiveSettings
     private static Field A(string name) => new(name, Kind.Audio, EngineFile);
     private static Field D(string name) => new(name, Kind.Dlss, EngineFile);
     private static Field S(string name) => new(name, Kind.Smoothing, HeadSmoothingLayer.IniName);
+    private static Field W(string name) => new(name, Kind.HeadView, HeadViewLayer.IniName);
 
     /// <summary>Every live setting (docs: the live-reload map). Cost weights and Texture dedupe switch on and off live; the
     /// Model allocator too from R144 (before: off only); Diagnostic hooks only on (<see cref="IsLiveKey"/>). Quad Views'
@@ -143,6 +145,9 @@ public static class LiveSettings
         // Every value of the layer's file. Its switch brings the layer itself, and its key is an environment variable: both wait.
         S("headSmoothingStrength"), S("headSmoothingRotationCutoff"), S("headSmoothingRotationBeta"), S("headSmoothingPosition"),
         S("headSmoothingPositionCutoff"), S("headSmoothingPositionBeta"), S("headSmoothingSpeedCutoff"),
+        // The whole file of the layer, its two switches too: one of them alone keeps the layer. The last one off takes it out, which waits.
+        W("pivot"), W("pivotAtStart"), W("pivotYawMultiplier"), W("pivotYawDeadzone"), W("pivotYawMaxExtra"), W("pivotPitchMultiplier"), W("pivotPitchDeadzone"),
+        W("pivotPitchMaxExtra"), W("pivotRampSeconds"), W("pivotSmoothing"), W("pivotInSnapViews"), W("snapViews"), W("snapViewList"),
     ];
     /// <summary>The DLSS card's settings, live only with an engine payload that reads them (<see cref="DlssFixesInstalled"/>):
     /// an earlier one ignores [DLSS] EdgeRepair* or runs the effects and glass only with EdgeRepair, so the page must say
@@ -403,14 +408,14 @@ public static class LiveSettings
         ReleaseVersion.Parse(journal?.AppVersion) is { } installed && installed.CompareTo(ReleaseVersion.Parse(version)) >= 0;
 
     /// <summary>The component behind <paramref name="file"/> re-reads it in a DCS started from <paramref name="applied"/>:
-    /// always for phase 1 and head smoothing; Quad Views, OFXR and Cheeky only when installed by a current app (<see cref="Current"/>); Cheeky
+    /// always for phase 1, head smoothing and head view; Quad Views, OFXR and Cheeky only when installed by a current app (<see cref="Current"/>); Cheeky
     /// only in the build that does it (<see cref="NeuralReloads"/>); OFXR
     /// when DCS started with NVIDIA frame generation (its flow keys), or, installed by a 0.7 app, whenever it runs (its
     /// headset panel keys and Fast head-turn compensation; <see cref="IsLiveKey"/> then takes the flow keys only with NVIDIA frame generation).</summary>
     public static bool Reloads(string file, VrProfile applied, TransactionJournal journal)
     {
         if (file.Equals(EngineFile, StringComparison.OrdinalIgnoreCase) || file.Equals(PupilFile, StringComparison.OrdinalIgnoreCase)
-            || file.Equals(HeadSmoothingLayer.IniName, StringComparison.OrdinalIgnoreCase)) return true;
+            || file.Equals(HeadSmoothingLayer.IniName, StringComparison.OrdinalIgnoreCase) || file.Equals(HeadViewLayer.IniName, StringComparison.OrdinalIgnoreCase)) return true;
         if (!Current(journal)) return false;
         if (file.Equals(NeuralFile, StringComparison.OrdinalIgnoreCase)) return NeuralReloads(journal);
         if (!file.Equals(FlowFile, StringComparison.OrdinalIgnoreCase)) return true;
@@ -478,6 +483,7 @@ public static class LiveSettings
             Kind.Neural => f.Name switch { "neuralModel" => NeuralModelInstalled(journal), "neuralRendering" => neuralSwitch, _ => true },
             // With Soft focus edge on, Hide the focus edge also switches dcsvr_edge_match, which Quad Views reads at start.
             Kind.Quad => f.Name != "quadHideFocusEdge" || !launch.QuadEdgeMatch,
+            Kind.HeadView => f.Name != "snapViews" || launch.SnapViewList.Count > 0,
             _ => true
         // A live change of the head focus plans with the module as DCS started with it (ControlService.ApplyLive): it never waits for that.
         }).Select(f => f.Name).Where(name => name == "quadHeadFocus" || !Waits(name))];
@@ -490,14 +496,14 @@ public static class LiveSettings
 
     /// <summary>What DCS and the layers take from a profile only when DCS starts and a live switch can change: which parts are
     /// installed at all, the pupil shift layer's keys read once (<see cref="ConfigurationWriters.LayerInstanceKeys"/>, the
-    /// presets, the head pose), the CPU module, and DCS's own eye distance and speaker layout.</summary>
-    private readonly record struct StartState(bool Layer, bool Module, bool Presets, bool HeadPose, bool GazeOff, bool FixedFocus, bool LayerIpd, bool CpuModule, bool FewerSounds, bool Layout);
+    /// presets, the head pose), the CPU module, DCS's own eye distance and speaker layout, and the head view layer.</summary>
+    private readonly record struct StartState(bool Layer, bool Module, bool Presets, bool HeadPose, bool GazeOff, bool FixedFocus, bool LayerIpd, bool CpuModule, bool FewerSounds, bool Layout, bool HeadView);
     private static StartState AtStart(VrProfile launch, bool customIpd, bool layout)
     {
         var (gazeOff, fixedFocus) = ConfigurationWriters.LayerInstanceKeys(launch);
         return new(launch.UsesPerceptionLayer, launch.UsesEngineModule, launch.UsesDlssViewPresets, launch.UsesHeadPosePublish, gazeOff && !GazeFromQuadViews(launch), fixedFocus,
             launch.UsesLayerEyeDistance && (launch.EyeDistance == EyeDistanceSource.Manual || launch.EyeDistance == EyeDistanceSource.DcsCustom && customIpd),
-            launch.UsesCpuOpt, launch.UsesCpuOptSoundCull, launch.UsesBinauralAudio && layout);
+            launch.UsesCpuOpt, launch.UsesCpuOptSoundCull, launch.UsesBinauralAudio && layout, launch.UsesHeadView);
     }
     private static readonly Dictionary<string, System.Reflection.PropertyInfo> Properties = Fields.ToDictionary(f => f.Name, f => typeof(VrProfile).GetProperty(char.ToUpperInvariant(f.Name[0]) + f.Name[1..])!, StringComparer.Ordinal);
     /// <summary>The profile with this setting switched the other way: a switch, a preset that is off, or a color mode that is
@@ -684,7 +690,7 @@ public static class LiveSettings
         }
         if (file.Equals(FlowFile, StringComparison.OrdinalIgnoreCase)) return current && (nvidiaFlow && (FlowKeys.Contains(key) || fgQuality && FgQualityKeys.Contains(key) || fgMode && FgModeKeys.Contains(key)) || current07 && PanelKeys.Contains(key));
         if (file.Equals(NeuralFile, StringComparison.OrdinalIgnoreCase)) return current && NeuralKeys.Contains(key);
-        if (file.Equals(HeadSmoothingLayer.IniName, StringComparison.OrdinalIgnoreCase)) return true;
+        if (file.Equals(HeadSmoothingLayer.IniName, StringComparison.OrdinalIgnoreCase) || file.Equals(HeadViewLayer.IniName, StringComparison.OrdinalIgnoreCase)) return true;
         var engine = file.Equals(EngineFile, StringComparison.OrdinalIgnoreCase);
         var keys = engine ? EngineKeys : file.Equals(PupilFile, StringComparison.OrdinalIgnoreCase) ? PupilKeys : null;
         if (keys is null) return false;

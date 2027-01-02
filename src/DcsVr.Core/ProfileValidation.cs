@@ -437,6 +437,7 @@ public static class ProfileValidation
                 issues.Add(new("hotkey-conflict", IssueSeverity.Warning, $"The {keysInUse[i].What} ({NeuralHotkeys.Label(keysInUse[i].Key)}) and the {other.What} ({NeuralHotkeys.Label(other.Key)}) both react to AltGr+{NeuralHotkeys.Label(other.Key with { Modifiers = other.Key.Modifiers & 4 })}. Choose another key for one of them."));
         Key(profile.HeadSmoothingToggleKey, HeadSmoothingLayer.DefaultKey, profile.UsesHeadSmoothing, "smoothing-hotkey", "Head smoothing switch");
         HeadSmoothingLayer.Check(profile, keysInUse.Where(k => k.What != "Head smoothing switch").Select(k => k.Key), Error);
+        HeadViewLayer.Check(profile, Error, (code, message) => issues.Add(new(code, IssueSeverity.Warning, message)));
         // 3D headphone audio: the values the module takes (binaural_config.h), its key, and DCS's sound output.
         if (profile.UsesBinauralAudio)
         {

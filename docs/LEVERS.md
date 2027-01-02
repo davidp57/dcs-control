@@ -48,9 +48,10 @@ Columns:
 6. [Quad Views (settings.cfg)](#quad-views-settingscfg)
 7. [Pupil shift layer (PupilShift.ini)](#pupil-shift-layer-pupilshiftini)
 8. [Head smoothing layer (HeadSmoothing.ini)](#head-smoothing-layer-headsmoothingini)
-9. [App-only features](#app-only-features)
-10. [Removed](#removed)
-11. [Not in the integration branch](#not-in-the-integration-branch)
+9. [Head view layer (HeadView.ini)](#head-view-layer-headviewini)
+10. [App-only features](#app-only-features)
+11. [Removed](#removed)
+12. [Not in the integration branch](#not-in-the-integration-branch)
 
 ---
 
@@ -293,7 +294,7 @@ motion, symbology, frame contract). See [OFXR_LIMITS.md](OFXR_LIMITS.md) section
 |---|---|---|---|---|---|---|---|
 | Method | [ofxr] enabled, backend, d3d11_bridge, motion_vectors | app: on with FG, nvidia, 1, off | Frame generation on, NVIDIA Optical Flow or FidelityFX; the D3D11 bridge copies only submitted swapchains (0002). | independent | yes | - | shipped |
 | Generated frames (Auto 2X/3X) | [ofxr] adaptive_frame_gen, triple_frame_gen | app 1 (Auto), 0 | Switches between 2X and 3X by measured throughput; read live by the watcher (0140, 0157). Live mode writes Auto, 2X or 3X while DCS runs (GitHub #68) with NVIDIA, an OFXR with 0157, a session that can switch (started at Auto, 3X or with the Smoothness buffer) and a DCS frame limit at start that lets DCS render what the new mode asks; Method (on/off), Only when needed and Stop generating stay start-only ([OFXR_LIMITS.md](OFXR_LIMITS.md) section 7). | independent | yes | [R87 66-min soak PASS](MEASUREMENTS.md#generated-frames-auto-2x-3x); [live switch PASS 2026-12-12 (2.9.33): the mode takes within 1 ms, no stall](MEASUREMENTS.md#fg-mode-live-switch) | shipped |
-| Native and the frame generation key (GitHub #68) | [ofxr] native_frame_gen; env `DCSVR_FG_HOTKEY`; profile frameGenModeKey, frameGenFactor 1 (Native) | 0, unbound | Native pauses generation (1X, the game's frames as they are) through the embedded-control pause path, synthesizers kept; read live by the watcher, a change of the three mode keys drops the key's choice (0228). The key cycles Native, Auto, 2X (3X goes to Native; a session that holds its multiplier only pauses and resumes); the panel shows the new mode 2.5 s. Native starts as Auto underneath (adaptive_frame_gen=1). With foveated frame generation Quad Views sends one composed picture instead of two layers while Native is on (it asks `OFXR_FgModeV1`; GitHub #113). With the key bound, Match refresh writes the full refresh rate (FramePacing.WrittenCapDivider); a lower custom limit holds Native (check `fg-key-cap`). Live mode switches to or from Native only with an OFXR that exports `OFXR_FgModeV1`. The key may be a joystick button ("joy:VVVV:PPPP:B", 0227) | independent | yes | merged, not flown, queue [Q50](MEASUREMENTS.md#q50) | merged into r12/integ (from `feat/fg-inflight-hotkeys`), not flown |
+| Native and the frame generation key (GitHub #68) | [ofxr] native_frame_gen; env `DCSVR_FG_HOTKEY`; profile frameGenModeKey, frameGenFactor 1 (Native) | 0, unbound | Native pauses generation (1X, the game's frames as they are) through the embedded-control pause path, synthesizers kept; read live by the watcher, a change of the three mode keys drops the key's choice (0228). The key cycles Native, Auto, 2X, 3X (a session that holds its multiplier only pauses and resumes); the panel shows the new mode 2.5 s. Native starts as Auto underneath (adaptive_frame_gen=1). With foveated frame generation Quad Views sends one composed picture instead of two layers while Native is on (it asks `OFXR_FgModeV1`; GitHub #113). With the key bound, Match refresh writes the full refresh rate (FramePacing.WrittenCapDivider); a lower custom limit holds Native (check `fg-key-cap`). Live mode switches to or from Native only with an OFXR that exports `OFXR_FgModeV1`. The key may be a joystick button ("joy:VVVV:PPPP:B", 0227) | independent | yes | merged, not flown, queue [Q50](MEASUREMENTS.md#q50) | merged into r12/integ (from `feat/fg-inflight-hotkeys`), not flown |
 | Latency control: told display time | [ofxr] display_time_correction | 1 | Tells DCS the display time its frame is really shown at (0003, 0004). | independent | yes | [frame to photon 3X ~88 ms, 2X ~55 ms (an older build); lead told to DCS 2026-12-02: 2X 67 ms, 3X 89 ms](MEASUREMENTS.md#latency-control-told-display-time) | shipped (kill switch) |
 | Fast head-turn compensation: views turned ahead | [ofxr] edge_lead, edge_lead_light_ms | 0, 0 (app 1 with Fast head-turn compensation) | DCS gets views turned to where the head will point when the picture lights up; the eyes' places stay the runtime's ([EDGE_LEAD.md](EDGE_LEAD.md)). edge_lead 2 calculates and logs only; edge_lead_light_ms -30 to 60 corrects the time to light. Live. In the app Fast head-turn compensation (`headTurnCompensation`), which writes edge_lead alone and loads OFXR for it. Flight log: `edge_lead`. Never flown. | independent | yes | - | shipped (option, off); edge_lead_light_ms dev-only |
 | Probe of 2X from 3X | [ofxr] adaptive_probe | 1 | Probes whether 2X holds again from a stable 3X (0007). | independent | yes | - | shipped (kill switch) |
@@ -476,6 +477,23 @@ writes the file and loads the layer only while Head smoothing is on, in VR.
 | Rotation cutoff, Rotation response | [HeadSmoothing] RotMinCutoff, RotBeta; headSmoothingRotationCutoff, headSmoothingRotationBeta | 1.0 Hz, 2.0 | How steady the head is at rest, and how little it lags in a fast turn. | independent | yes | - | shipped option (off by default) |
 | Smooth the position too, Position cutoff, Position response | [HeadSmoothing] PosEnabled, PosMinCutoff, PosBeta; headSmoothingPosition, headSmoothingPositionCutoff, headSmoothingPositionBeta | 1, 0.5 Hz, 20.0 | The same for the position; off leaves it alone. | independent | yes | - | shipped option (off by default) |
 | Speed cutoff | [HeadSmoothing] DCutoff; headSmoothingSpeedCutoff | 1.0 Hz | How fast both filters notice a move. | independent | yes | - | shipped option (off by default) |
+
+---
+
+## Head view layer (HeadView.ini)
+
+The head view OpenXR layer (`native/head_view`, [HEAD_VIEW.md](HEAD_VIEW.md)). The defaults are the layer's own. The app writes the
+file and loads the layer only while Pivot is on, or Snap views with at least one view, in VR.
+
+| Lever (UI name) | Keys | Default | What it does | Finds DCS | 2.9.33 | Verdict | Status |
+|---|---|---|---|---|---|---|---|
+| Pivot, On when DCS starts | [Pivot] Enabled, ActiveAtStart; pivot, pivotAtStart | 0, 0 | Turns the view further than the head; on from the start, with its key, or while its second key is held (the keys are not in the file). Not with Keep VectorXR head rotation. | independent | yes | - | shipped option (off by default) |
+| Sideways multiplier, Sideways deadzone, Most added sideways | [Pivot] YawMultiplier, YawDeadzone, YawMaxExtra; pivotYawMultiplier, pivotYawDeadzone, pivotYawMaxExtra | 1.5, 8°, 120° | How much further, from where on, and how much at most. | independent | yes | - | shipped option (off by default) |
+| Up and down multiplier, Up and down deadzone, Most added up and down | [Pivot] PitchMultiplier, PitchDeadzone, PitchMaxExtra; pivotPitchMultiplier, pivotPitchDeadzone, pivotPitchMaxExtra | 1.5, 8°, 120° | The same for the pitch; a multiplier of 1 leaves it alone. | independent | yes | - | shipped option (off by default) |
+| Fade time, Pivot smoothing | [Pivot] RampSeconds, Smoothing; pivotRampSeconds, pivotSmoothing | 0.35 s, 0.2 | How softly it comes on and goes, and how closely the added turn follows the head. | independent | yes | - | shipped option (off by default) |
+| Also in snap views | [Pivot] ApplyToSnapViews; pivotInSnapViews | 0 | The head's turn is multiplied in a snap view too, measured from where the key was pressed. | independent | yes | - | shipped option (off by default) |
+| Snap views | [SnapView1] Name, Yaw, Pitch, RightCm, UpCm, ForwardCm (the same up to SnapView16); snapViews, snapViewList | off, none | A key shows another view: its angles and how far the head moves. Off, no section is written. | independent | yes | - | shipped option (off by default) |
+| Time to get there, Only while its key is held | [SnapView1] TransitionSeconds, Hold (the same up to SnapView16); in snapViewList | 0.18 s, 0 | How long the way there takes; held or switched. | independent | yes | - | shipped option (off by default) |
 
 ---
 

@@ -210,7 +210,7 @@ that dot-source `quiet-lock.ps1` find it with `DCSC_QUIET_LOCK_SCRIPT`.
   `build-ofxr-djules75.ps1` again: only the tests without a pass for exactly these files run. A test that fails and then
   passes with the same files is named as a retry in the stamp.
 - `build-release.ps1` builds and runs the functional tests of DcsQvCull and pupil shift, and builds and tests
-  dcs-cpu-opt and head smoothing, side by side, in processes of their own, while it publishes the app; once they have all ended, DcsQvCull's
+  dcs-cpu-opt, head smoothing and head view, side by side, in processes of their own, while it publishes the app; once they have all ended, DcsQvCull's
   timing tests, then pupil shift's timing tests, then BinauralCore, each alone. Their output goes to
   `artifacts\native\<name>-release.log` (`dcsqvcull-functional` and `dcsqvcull`, `pupil-shift-functional` and
   `pupil-shift`) and is printed when they end (`scripts/native-builds.ps1`).

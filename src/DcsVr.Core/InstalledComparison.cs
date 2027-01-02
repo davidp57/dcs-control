@@ -92,8 +92,8 @@ internal static class InstalledComparison
     }
 
     /// <summary>The component settings DCS Control generates (not copied files): OFXR, the engine module, Cheeky, the
-    /// pupil shift layer, the head smoothing layer and Quad Views.</summary>
-    private static readonly string[] GeneratedConfigs = ["ofxr_bridge.ini", "DcsQvCull.ini", "CheekyFoveatedDLSS.ini", "PupilShift.ini", HeadSmoothingLayer.IniName, LiveSettings.QuadFile];
+    /// pupil shift layer, the head smoothing and head view layers and Quad Views.</summary>
+    private static readonly string[] GeneratedConfigs = ["ofxr_bridge.ini", "DcsQvCull.ini", "CheekyFoveatedDLSS.ini", "PupilShift.ini", HeadSmoothingLayer.IniName, HeadViewLayer.IniName, LiveSettings.QuadFile];
     /// <summary>Quad Views' settings hold Pimax Play's focus and cannot be compared with the plan's: Pimax Play's values
     /// cannot be read now (the plan then has the profile's own, and the applied ones stay), or they are newer than the
     /// installed ones (<see cref="ControlService.SyncApplied"/> writes those at launch).</summary>

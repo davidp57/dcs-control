@@ -22,7 +22,7 @@ window.UI = (() => {
     {id:'picture', name:'Picture', tabs:['quad','framegen','edges','dlss','dlss5','fsr']},
     {id:'vision', name:'Color and vision', tabs:['color','lights','night','gvision','dof']},
     {id:'depth', name:'Depth', tabs:['far','depthboost','eyedist','pupil']},
-    {id:'head', name:'View and head', tabs:['smoothing']},
+    {id:'head', name:'View and head', tabs:['smoothing','pivot','snapviews']},
     {id:'sound', name:'Sound', tabs:['audio']},
     {id:'controls', name:'Keys and panel', tabs:['keys','panel']},
     {id:'live', name:'In flight', tabs:[], apart:true},
@@ -94,11 +94,16 @@ window.UI = (() => {
     smoothing: {name:'Head smoothing', line:'Takes the small shake out of your head movements.', get:'Steadier helmet symbols and a calmer view when you hold your head still.', cost:'In a fast turn a strip at the edge of the view can stay black for a moment.', picture:'Same, except the edge in fast turns', key:'headSmoothingToggleKey', feature:'headSmoothing', vr:true,
       main:['headSmoothing','headSmoothingStrength'], adv:['headSmoothingRotationCutoff','headSmoothingRotationBeta','headSmoothingPosition','headSmoothingPositionCutoff','headSmoothingPositionBeta','headSmoothingSpeedCutoff'], dev:[],
       heads:{headSmoothingRotationCutoff:'Turning', headSmoothingPosition:'Moving', headSmoothingSpeedCutoff:'Both'}},
+    pivot: {name:'Pivot', line:'Past a small angle your view turns further than your head.', get:'Check six without turning all the way round.', cost:'With frame generation, a little blur at edges in fast turns.', picture:'Same', needs:'Keep VectorXR head rotation off: only one may turn your view.', feature:'pivot', vr:true,
+      main:['pivot','pivotAtStart','pivotYawMultiplier','pivotPitchMultiplier'], adv:['pivotYawDeadzone','pivotYawMaxExtra','pivotPitchDeadzone','pivotPitchMaxExtra','pivotRampSeconds','pivotSmoothing','pivotInSnapViews'], dev:[],
+      heads:{pivotYawDeadzone:'Sideways', pivotPitchDeadzone:'Up and down', pivotRampSeconds:'Both'}},
+    snapviews: {name:'Snap views', line:'A key moves your view to a place you set, and back.', get:'A display or a side of the cockpit without moving your head.', cost:'Your view moves without your head, which can feel odd.', picture:'Same', needs:'Keep VectorXR head rotation off: only one may turn your view.', feature:'snapViews', vr:true,
+      main:['snapViews'], adv:[], dev:[]},
 
     audio: {name:'3D headphone audio', line:'Sounds come from their direction, in VR and on a monitor.', get:'You hear where aircraft, engines and cockpit sounds are.', cost:'A little processor time.', picture:'Same', needs:'Headphones.', key:'audioToggleKey', feature:'binauralAudio',
       main:['binauralAudio','headCircumferenceCm','binauralHrtf','binauralLateHeadTracking','cockpitSpace'], adv:['binauralNearField','cockpitSpaceFamily','cockpitSpaceCanopy','binauralMaxObjects','binauralLevelTrimDb','binauralCpuBudgetPercent','binauralLogVoices'], dev:[]},
 
-    keys: {name:'In-flight keys', line:'Click a key, then press the new one. Esc cancels, Backspace clears.',
+    keys: {name:'In-flight keys', line:'Bind & Sound assigns a key. A key you hold lights up here.',
       main:['diagnosticOverlayKey','frameGenModeKey','engineToggleKey','colorModeKey','neuralToggleKey','farDepthToggleKey','depthBoostToggleKey','pupilShiftToggleKey','headSmoothingToggleKey','audioToggleKey'], adv:[], dev:[]},
     panel: {name:'Headset panel', line:'FPS and active features, shown in the headset. Only when DCS is started with Launch DCS.', vr:true,
       main:['headsetPanel','diagnosticOverlayAtStart','diagnosticVram','headsetPanelPosition'], adv:[], dev:[]},
@@ -358,6 +363,18 @@ window.UI = (() => {
     headSmoothingPositionCutoff: {name:'Position cutoff', lead:'Lower is steadier. Given at strength 100.', words:'frequency hz'},
     headSmoothingPositionBeta: {name:'Position response', lead:'Higher follows a fast move sooner.', words:'beta lag'},
     headSmoothingSpeedCutoff: {name:'Speed cutoff', lead:'Higher notices the start of a move sooner.', words:'frequency hz derivative'},
+    pivot: {name:'Pivot', lead:'Its key below turns it on and off in flight.', needs:[], words:'neck check six look behind turn head rotation safer vectorxr'},
+    pivotAtStart: {name:'On when DCS starts', lead:'Without it, press the key first.', needs:['pivot'], words:'always active'},
+    pivotYawMultiplier: {name:'Sideways multiplier', lead:'At 2, each degree past the deadzone counts twice.', words:'yaw rotation'},
+    pivotPitchMultiplier: {name:'Up and down multiplier', lead:'1 adds nothing.', words:'pitch rotation'},
+    pivotYawDeadzone: {name:'Sideways deadzone', lead:'Up to here the view follows your head alone.', words:'yaw angle'},
+    pivotYawMaxExtra: {name:'Most added sideways', lead:'0 is no limit.', words:'yaw maximum limit extra'},
+    pivotPitchDeadzone: {name:'Up and down deadzone', lead:'Up to here the view follows your head alone.', words:'pitch angle'},
+    pivotPitchMaxExtra: {name:'Most added up and down', lead:'0 is no limit.', words:'pitch maximum limit extra'},
+    pivotRampSeconds: {name:'Fade time', lead:'How long it takes to come on and to go.', words:'ramp activation'},
+    pivotSmoothing: {name:'Pivot smoothing', lead:'Higher is softer and later.', words:'lag'},
+    pivotInSnapViews: {name:'Also in snap views', lead:'The pivot goes on while a snap view is shown.', needs:['pivot']},
+    snapViews: {name:'Snap views', lead:'Each needs a key. Add and set them below.', needs:[], words:'quick view camera position cockpit key joystick vectorxr'},
 
     /* ---- Sound ---- */
     binauralAudio: {name:'3D headphone audio', lead:'Radio and intercom do not change.', more:'Distance, Doppler and canopy effects stay DCS’s own.', needs:[], words:'sound headphones hrtf binaural'},
@@ -374,8 +391,8 @@ window.UI = (() => {
     binauralLogVoices: {name:'Sound log', lead:'Logs each sound source.'},
 
     /* ---- Keys and panel ---- */
-    diagnosticOverlayKey: {name:'Headset panel key', was:'Headset panel', lead:'Keyboard or joystick.', words:'hotkey shortcut osd'},
-    frameGenModeKey: {name:'Frame generation key', was:'Frame generation', lead:'Native, Auto, 2×. Keyboard or joystick.', more:'Only the modes the flight allows. A flight that cannot change its multiplier has Native and its fixed one. Of two identical sticks the first one works. A new key applies at the next DCS start; Match refresh then sets the frame limit to the full refresh rate, so Native is not held at half.', words:'hotkey shortcut fps'},
+    diagnosticOverlayKey: {name:'Headset panel key', was:'Headset panel', words:'hotkey shortcut osd'},
+    frameGenModeKey: {name:'Frame generation key', was:'Frame generation', lead:'Native, Auto, 2×, 3×.', more:'Only the modes the flight allows. A flight that cannot change its multiplier has Native and its fixed one. Of two identical sticks the first one works. A new key applies at the next DCS start; Match refresh then sets the frame limit to the full refresh rate, so Native is not held at half.', words:'hotkey shortcut fps'},
     engineToggleKey: {name:'Engine Optimizations key', was:'Engine Optimizations', lead:'One beep for off, two for on.', words:'hotkey shortcut'},
     colorModeKey: {name:'Color mode key', was:'Color mode', lead:'Off, Fix, Enhanced. One, two or three beeps.', words:'hotkey shortcut colour'},
     neuralToggleKey: {name:'DLSS 5 key', was:'DLSS 5', lead:'Turns DLSS 5 on and off in flight.', words:'hotkey shortcut'},
@@ -451,9 +468,9 @@ window.UI = (() => {
   const groupOf = {};
   for (const [id, g] of Object.entries(groups)) { g.id = id; for (const level of ['main','adv','dev']) g[level].forEach((path, i) => groupOf[path] = {group:id, level, order:i}); }
   /* The section of the user manual about each page, for its ? (the pages of the sections: manual/pages.json).
-   * The PDF has nothing on Head smoothing yet: its ? opens how a page of settings works. */
+   * The PDF has nothing on View and head yet: its ? opens how a page of settings works. */
   const manual = {home:'3.1', engine:'4.2', boost:'4.5', helpers:'4.7', quad:'5.1', framegen:'5.4', edges:'5.4', dlss:'5.6', dlss5:'5.8', fsr:'5.7', color:'6.1', lights:'6.1', night:'6.2', gvision:'6.3', dof:'6.4',
-    far:'6.5', depthboost:'6.5', eyedist:'6.6', pupil:'6.6', smoothing:'3.2', audio:'7.1', keys:'8.4', panel:'8.3', live:'8.2', flight:'8.5', presets:'3.3', dcs:'2.7', addons:'2.7', help:'9.2'};
+    far:'6.5', depthboost:'6.5', eyedist:'6.6', pupil:'6.6', smoothing:'3.2', pivot:'3.2', snapviews:'3.2', audio:'7.1', keys:'8.4', panel:'8.3', live:'8.2', flight:'8.5', presets:'3.3', dcs:'2.7', addons:'2.7', help:'9.2'};
 
   /* The one new feature worth a look of its own: shown once, at the first start after an update, with `bug` (what DCS did wrong, or left out) and the Compare pictures
    * of its settings; the release notes are a click away in it. A new id for each; null: the notes open as usual. `also`: a second new feature below it, with its card's own words. */

@@ -177,7 +177,7 @@ if ($env:DCSC_SKIP_TIMING_TESTS -eq '1') { throw 'DCSC_SKIP_TIMING_TESTS=1 is se
 # The builds and the functional tests start now, side by side; the timing tests come after the app's publish below, one
 # after the other, alone on the PC (scripts/native-builds.ps1).
 $nativeRun = [guid]::NewGuid().ToString('N')
-$nativeBuilds = @(Start-NativeSuites $nativeRun $nativeEnvironment) + @(Start-NativeBuild 'head-smoothing' 'build-head-smoothing.ps1' @{} $nativeEnvironment)  # no timing tests of its own
+$nativeBuilds = @(Start-NativeSuites $nativeRun $nativeEnvironment) + @(Start-NativeBuild 'head-smoothing' 'build-head-smoothing.ps1' @{} $nativeEnvironment) + @(Start-NativeBuild 'head-view' 'build-head-view.ps1' @{} $nativeEnvironment)  # no timing tests of their own
 # A release that stops before collecting them stops them too (the trap at the top of the script).
 # The launcher at the top of the release folder (starts files\DcsControl.exe); the interface render below uses it too.
 $launcher = & (Join-Path $PSScriptRoot 'build-launcher.ps1') | Select-Object -Last 1
@@ -369,6 +369,12 @@ New-Item -ItemType Directory -Path (Join-Path $payloadRoot 'components/headsmoot
 $headSmoothing = Join-Path $payloadRoot 'components/headsmoothing/XR_APILAYER_DCSVR_head_smoothing.dll'
 Copy-Item -LiteralPath (Join-Path $workspaceRoot 'artifacts/native/head-smoothing/XR_APILAYER_DCSVR_head_smoothing.dll') -Destination $headSmoothing -Force
 Write-Sha256Sidecar $headSmoothing
+New-Item -ItemType Directory -Path (Join-Path $payloadRoot 'components/headview') -Force | Out-Null
+$headView = Join-Path $payloadRoot 'components/headview/XR_APILAYER_DCSVR_head_view.dll'
+Copy-Item -LiteralPath (Join-Path $workspaceRoot 'artifacts/native/head-view/XR_APILAYER_DCSVR_head_view.dll') -Destination $headView -Force
+Write-Sha256Sidecar $headView
+# The MPL-2.0 of the pivot's calculations goes with the DLL they are in, and with the other licences below.
+Copy-Item -LiteralPath (Join-Path $workspaceRoot 'native/head_view/LICENSE-VectorXR.txt') -Destination (Join-Path $payloadRoot 'components/headview/LICENSE-VectorXR.txt') -Force
 $cheekyDll = Join-Path $payloadRoot 'components/CheekyOpenXRLayer.dll'
 Copy-StampedOutput 'cheeky' 'artifacts/native/cheeky/bin/Release/CheekyOpenXRLayer.dll' $cheekyDll
 Write-Sha256Sidecar $cheekyDll
@@ -456,6 +462,7 @@ Copy-Item -LiteralPath (Join-Path $workspaceRoot 'external/quadviews/packages/Mi
 Copy-Item -LiteralPath (Join-Path $workspaceRoot 'external/quadviews/packages/Microsoft.Windows.ImplementationLibrary.1.0.220201.1/ThirdPartyNotices.txt') -Destination (Join-Path $payloadRoot 'licenses/WIL-ThirdPartyNotices.txt') -Force
 Copy-Item -LiteralPath (Join-Path $workspaceRoot '.cache/packages/cheeky/licenses') -Destination (Join-Path $payloadRoot 'licenses/Cheeky-dependencies') -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $workspaceRoot 'native/head_smoothing/LICENSE-dcs-hmd-smoothing.txt') -Destination (Join-Path $payloadRoot 'licenses/dcs-hmd-smoothing-MIT.txt') -Force
+Copy-Item -LiteralPath (Join-Path $workspaceRoot 'native/head_view/LICENSE-VectorXR.txt') -Destination (Join-Path $payloadRoot 'licenses/LICENSE-VectorXR.txt') -Force
 Copy-Item -LiteralPath (Join-Path $workspaceRoot 'external/sboys/LICENCE.md') -Destination (Join-Path $payloadRoot 'licenses/Sboys-GPL-2.0.md') -Force
 # The generic HRTF set embedded in the engine payload (SADIE II, Apache-2.0): its licence and its NOTICE (attribution and
 # the changes made), checked present above.

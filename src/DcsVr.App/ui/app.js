@@ -21,7 +21,7 @@ function initializeUpdates() {
   $('updateAuto').addEventListener('change',e => setUpdateChecks(e.target.checked));
 }
 async function initialize() {
-  buildSections(); buildNavigation(); buildFields(); buildHome(); initializeLayout(); nameMoreButtons(); navigate('home');
+  buildSections(); buildNavigation(); buildFields(); buildHome(); initializeLayout(); initializeHeadView(); nameMoreButtons(); navigate('home');
   // Launch and Apply ask once before setting another program's dxgi.dll aside (ReShade, an overlay).
   // The page is busy from the click on, so a double click launches once and nothing waits on an idle page in between.
   ['launch','launch2d','apply'].forEach(id => $(id).addEventListener('click',async () => {
@@ -66,7 +66,7 @@ async function initialize() {
     const digit = /^Digit([0-9])$/.exec(e.code)?.[1] ?? (/^[0-9]$/.test(e.key) ? e.key : null); if (digit === null) return;
     const section = UI.sections[digit === '0' ? 9 : Number(digit) - 1]; if (!section) return; e.preventDefault(); if (!$('nav-'+section.id).hidden) navigate(section.id);
   });
-  try { sync(await request('ready')); loadFlight(); loadHomeSide(); loadNotices(); window.uiReady = true; showWhatsNew(true).then(shown => { if (shown) return; if (!window.offlineFixture && !tourSeen(false)) openTour(); else if (!window.offlineFixture) showSupport(); }); checkUpdates(false); }
+  try { sync(await request('ready')); loadFlight(); loadHomeSide(); loadNotices(); loadCombinations(); window.uiReady = true; showWhatsNew(true).then(shown => { if (shown) return; if (!window.offlineFixture && !tourSeen(false)) openTour(); else if (!window.offlineFixture) showSupport(); }); checkUpdates(false); }
   catch(e) { showError(e); }
 }
 initialize();
