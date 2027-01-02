@@ -18,6 +18,7 @@ static class ProfileMigrationTests
                 "quadHorizontalOffset", "engineBillboardSpread", "engineBillboardPack", "engineAsubGpuGrid",
                 "frameGenSkyOcclusion", "frameGenEdgeChoice", "frameGenMaskBand", "frameGenHudGuard", "frameGenCover", "frameGenHelmetSymbologyOff", "frameGenHelmetSymbols", "neuralModel", "headTurnCompensation",
                 "engineTreeCull", "engineEmptyItemSkip", "engineComputeCull", "frameGenTripleDepthKeep", // new in 0.8: 0.7.8 refuses them too
+                "headSmoothing", "headSmoothingStrength", "headSmoothingRotationCutoff", "headSmoothingRotationBeta", "headSmoothingPosition", "headSmoothingPositionCutoff", "headSmoothingPositionBeta", "headSmoothingSpeedCutoff", "headSmoothingToggleKey",
                 "dlssImprovements", "dlssAutoExposure", "dlssEdgeRepair", "dlssLightMotion", "dlssEdgeRepairEffects", "dlssEdgeRepairGlass", "dlssEdgeRepairLight", "keepVectorXrHeadRotation",
                 "colorGradingOff", "frameGenModeKey", "layersOffForDcs"]; // 0.7.7 (#68): every saved profile carried it until the 2026-12-13 review, and 0.7.6 refused them all
             var strict070 = new System.Text.Json.JsonSerializerOptions

@@ -54,6 +54,7 @@ public sealed partial class ControlService
     /// </summary>
     public LaunchSync SyncApplied(VrProfile? draft, InventorySnapshot inventory)
     {
+        RefuseWhileOfficialManagesDcs();
         using var hashes = Hashing.Scope();
         var originals = Originals;
         var baseline = originals.Read();

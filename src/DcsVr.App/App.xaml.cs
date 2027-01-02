@@ -14,7 +14,7 @@ public partial class App : Application
     /// <summary>The app's own window in that process, not the manual's (MainWindowHandle is whichever lies in front).</summary>
     private static IntPtr AppWindow(System.Diagnostics.Process process)
     {
-        for (var window = FindWindowEx(IntPtr.Zero, IntPtr.Zero, null, "DCS Control"); window != IntPtr.Zero; window = FindWindowEx(IntPtr.Zero, window, null, "DCS Control"))
+        for (var window = FindWindowEx(IntPtr.Zero, IntPtr.Zero, null, DcsVr.Core.Fork.DisplayName); window != IntPtr.Zero; window = FindWindowEx(IntPtr.Zero, window, null, DcsVr.Core.Fork.DisplayName))
             if (GetWindowThreadProcessId(window, out var owner) != 0 && owner == process.Id) return window;
         return process.MainWindowHandle;
     }
@@ -45,6 +45,7 @@ public partial class App : Application
                     using (other) if (other.Id != Environment.ProcessId && AppWindow(other) is var window && window != IntPtr.Zero) { ShowWindow(window, 9); SetForegroundWindow(window); }
             }
             catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            ForkStart.SayOfficialIsOpen();
             Shutdown(0); return;
         }
         // Started inside another app's sandbox, Windows would keep the app's record of original files in a private copy
@@ -75,6 +76,7 @@ public partial class App : Application
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or NotSupportedException) { AppLog.Error("Unfinished update check", error); }
+        ForkStart.OfferOfficialSettings();
         // A monitor mode the boost helper changed for a flight and could not set back (it was ended) is set back now.
         try { if (DcsVr.Core.BoostRuntime.RestoreLeftoverDisplay(DcsVr.Core.ControlService.DefaultStateRoot) is { } restored) AppLog.Info("Monitor mode: " + restored); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { AppLog.Error("Monitor mode restore", error); }

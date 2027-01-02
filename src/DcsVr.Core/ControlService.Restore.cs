@@ -11,6 +11,8 @@ public sealed partial class ControlService
     /// them.</summary>
     public IReadOnlyList<LeftoverFile> LeftoverFiles(string? dcsExecutable, string? optionsPath)
     {
+        // The official version's files are in its record, not in this one: they are not leftovers.
+        if (OfficialRecord() is not null) return [];
         // A damaged record lists nothing: every DCS Control file found by its bytes counts (Back to stock DCS removes them).
         OriginalsBaseline? baseline;
         try { baseline = Originals.Read(); } catch (OriginalsDamagedException) { baseline = null; }
@@ -34,6 +36,7 @@ public sealed partial class ControlService
     /// list (<see cref="LeftoverFiles"/>), which are removed once every recorded path is back.</param>
     public RestoreResult RestoreOriginals(string? dcsExecutable = null, string? optionsPath = null)
     {
+        if (RestoreBesideOfficial() is { } besideOfficial) return besideOfficial;
         var originals = Originals;
         OriginalsDamagedException? damaged = null;
         IEnumerable<string> recorded;

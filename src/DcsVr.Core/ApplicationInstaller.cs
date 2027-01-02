@@ -15,7 +15,7 @@ public sealed class ApplicationInstaller(string destination)
     public TransactionStore Transactions => new(Path.Combine(Root, ".installer"));
     /// <summary>The command at the top of the downloaded release that runs the installer; not copied into an installation.</summary>
     public const string InstallCommand = "Install DCS Control.cmd";
-    public static string DefaultDestination => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs/DcsControl");
+    public static string DefaultDestination => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Fork.Id);
     public static ReleaseManifest VerifySource(string source)
     {
         var root = Path.GetFullPath(source);
@@ -41,6 +41,7 @@ public sealed class ApplicationInstaller(string destination)
     public TransactionJournal Install(string source, Action<int>? beforeWrite = null, string? stateRoot = null,
         Func<string, string?>? movedStateRoot = null)
     {
+        Fork.RefuseOfficialFolder(Root);
         EnsureAppClosed();
         var sourceRoot = Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar);
         if (Root.Equals(sourceRoot, StringComparison.OrdinalIgnoreCase) || Root.StartsWith(sourceRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || sourceRoot.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
@@ -168,7 +169,7 @@ public sealed class ApplicationInstaller(string destination)
         if (root.Equals(Path.GetFullPath(DefaultDestination).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) return true;
         try
         {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\DcsControl");
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Fork.UninstallKey);
             return key?.GetValue("InstallLocation") is string location && Path.IsPathFullyQualified(location)
                 && root.Equals(Path.GetFullPath(location).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
         }
@@ -216,6 +217,7 @@ public sealed class ApplicationInstaller(string destination)
     /// <param name="previousRoot">The verified former application folder, when it no longer exists.</param>
     public RestoreResult Uninstall(out string? previousRoot)
     {
+        Fork.RefuseOfficialFolder(Root);
         EnsureAppClosed();
         var journals = Live(Transactions.List());
         journals = RebaseMovedBaseline(journals, out previousRoot, out var movedBaseline);
