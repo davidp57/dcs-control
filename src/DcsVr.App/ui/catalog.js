@@ -350,7 +350,7 @@ window.UI = (() => {
     pupilShiftVirtualImageM: {name:'Lens image distance', lead:'Usually 1–2 m.'},
 
     /* ---- View and head ---- */
-    headSmoothing: {name:'Head smoothing', lead:'Turning it on or off applies at the next launch. Its key compares in flight.', more:'With Fast head-turn compensation on too, that covers less of the edge.', needs:[], words:'stabilisation stabilization steady shake tremor jitter helmet symbology hmd jhmcs'},
+    headSmoothing: {name:'Head smoothing', lead:'Turning it on or off applies at the next launch.', more:'Its key compares in flight. With Fast head-turn compensation on too, that covers less of the edge.', needs:[], words:'stabilisation stabilization steady shake tremor jitter helmet symbology hmd jhmcs'},
     headSmoothingStrength: {name:'Head smoothing strength', lead:'Higher is steadier, with more lag in slow turns.', words:'intensity'},
     headSmoothingRotationCutoff: {name:'Rotation cutoff', lead:'Lower is steadier. Given at strength 100.', words:'frequency hz'},
     headSmoothingRotationBeta: {name:'Rotation response', lead:'Higher follows a fast turn sooner.', words:'beta lag'},
