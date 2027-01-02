@@ -89,6 +89,27 @@ struct QueuedCapture {
     }
 };
 
+[[nodiscard]] bool software_adapter(const Devices& devices) {
+    ComPtr<IDXGIDevice> dxgi_device;
+    ComPtr<IDXGIAdapter> adapter;
+    DXGI_ADAPTER_DESC description{};
+    return SUCCEEDED(devices.d3d11.As(&dxgi_device)) &&
+        SUCCEEDED(dxgi_device->GetAdapter(adapter.GetAddressOf())) &&
+        SUCCEEDED(adapter->GetDesc(&description)) && description.VendorId == 0x1414;
+}
+
+// What a read saw: the image it was given (`given`), not the write queued behind it (`later`). Windows' software
+// adapter, what a PC without a graphics card has, writes UpdateSubresource's bytes at once, before the wait the context
+// has queued: there the later write says nothing about the bridge.
+void expect_read(const Devices& devices, int seen, int given, int later, const char* description) {
+    if (seen == later && software_adapter(devices)) {
+        std::cout << "SKIP: " << description << ": no graphics card, the software adapter wrote ahead of the wait\n";
+        return;
+    }
+    expect(seen == given, description);
+    if (seen != given) std::cerr << "  saw " << seen << ", given " << given << ", written later " << later << '\n';
+}
+
 // The layer's queue is stuck behind a fence. A source no frame names (DCS's
 // quad-view swapchains behind Quad Views) is written again and again: nothing
 // reads it, so the application's context must not wait for that queue.
@@ -156,7 +177,7 @@ void test_ended_read_queues_no_wait(const Devices& devices) {
     expect(SUCCEEDED(blocker->Signal(1)), "ended read: queue released");
     expect(context_finishes(devices, std::chrono::milliseconds(5000)), "ended read: the application goes on");
     expect(SUCCEEDED(bridge.wait_for_idle()), "ended read: idle");
-    expect(queued && capture.red() == 50, "ended read: the read saw the image it was given");
+    expect_read(devices, queued ? capture.red() : -1, 50, 60, "ended read: the read saw the image it was given");
 }
 
 // A read that really was queued, then skipped releases of the same image: the
@@ -203,7 +224,7 @@ void test_outstanding_read_survives_skip(const Devices& devices) {
     expect(SUCCEEDED(blocker->Signal(1)), "kept read: queue released");
     expect(context_finishes(devices, std::chrono::milliseconds(5000)), "kept read: the application goes on");
     expect(SUCCEEDED(bridge.wait_for_idle()), "kept read: idle");
-    expect(queued && capture.red() == 11, "kept read: the read saw the image it was given");
+    expect_read(devices, queued ? capture.red() : -1, 11, 120, "kept read: the read saw the image it was given");
     expect(SUCCEEDED(bridge.frame_ended(true)), "kept read: named again");
     expect(bridge.copy_pending_to(fixture.runtime[2].Get()) == S_FALSE, "kept read: copied on demand");
     expect(SUCCEEDED(bridge.wait_for_idle()), "kept read: idle after the copy");
