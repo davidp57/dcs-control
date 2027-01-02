@@ -438,6 +438,8 @@ constexpr std::size_t kPanelRepeat = 1;
 constexpr std::size_t kPanelLeaving = 2;
 std::array<std::atomic<std::uint32_t>, 3> g_hold_panel_reads{};
 std::array<std::atomic<std::uint32_t>, 3> g_hold_panel_stale{};
+// Reads as a repeat leaves that were right only after the 30 ms: see settle_leaving_read.
+std::atomic<std::uint32_t> g_hold_panel_late{0};
 void hold_panel_read(std::size_t kind);
 void hold_panel_harvest(bool wait);
 [[nodiscard]] bool d3d12_image_first_red(ID3D12Resource* image, std::uint8_t* red);
@@ -4018,6 +4020,8 @@ void hold_panel_harvest(bool wait) {
     }
 }
 
+#include "hold_panel_settle.inc"
+
 void hold_panel_read(std::size_t kind) {
     if (!g_hold_panel_bridge) {
         return;
@@ -4081,6 +4085,9 @@ void hold_panel_read(std::size_t kind) {
         return;
     }
     ID3D12CommandList* const lists[] = {read.list.Get()};
+    if (kind == kPanelLeaving) {
+        settle_leaving_read(read);
+    }
     g_runtime_queue->ExecuteCommandLists(1, lists);
     read.value = ++g_hold_panel_read_value;
     if (SUCCEEDED(g_runtime_queue->Signal(g_hold_panel_read_fence.Get(), read.value))) {
@@ -8894,7 +8901,7 @@ int call_chain_main(int argc, char** argv) {
                         << g_hold_panel_stale[kPanelRepeat].load() << " of " << g_hold_panel_reads[kPanelRepeat].load()
                         << ", released beside a repeat " << g_hold_panel_stale[kPanelLeaving].load() << " of "
                         << g_hold_panel_reads[kPanelLeaving].load() << " (" << hold_panel_caught
-                        << " caught); repeats from hiding it on " << panel_back;
+                        << " caught, " << g_hold_panel_late.load() << " copied late); repeats from hiding it on " << panel_back;
             }
             if (g_hold_panel_passthrough) {
                 summary << "; frames with passthrough " << g_passthrough_whole.load() << " whole, "
