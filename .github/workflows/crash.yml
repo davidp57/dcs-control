@@ -1,0 +1,30 @@
+# Temporary: where the head view tests crash in the MSVC build.
+name: head view crash
+on:
+  push:
+    branches: [claude/project-thread-fz8hzk]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: pwsh
+jobs:
+  crash:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          $flags = '/nologo', '/std:c++17', '/EHsc', '/MT', '/DNDEBUG', '/Zi', 'native/head_view/head_view_tests.cpp'
+          foreach ($o in '/Od', '/O1', '/O2', '/O2b1') {
+            $name = 't' + $o.Trim('/')
+            $opt = if ($o -eq '/O2b1') { '/O2', '/Ob1' } else { , $o }
+            ./scripts/msvc.cmd cl @opt @flags "/Fe$name.exe" "/Fd$name.pdb" "/Fo$name.obj" /link /OPT:REF | Out-Null
+            & "./$name.exe" | Select-Object -Last 2
+            "$name exit $LASTEXITCODE"
+          }
+          $cdb = Get-ChildItem 'C:/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe'
+          & $cdb -lines -g -G -c '.lastevent;r;ub @rip L12;u @rip L6;r xmm0,xmm1;kn 12;dv /V;q' ./tO2.exe | Select-Object -Last 90
+          exit 0
