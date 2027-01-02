@@ -22,6 +22,7 @@ Every document in the repository, grouped by who reads it. One line each. The pr
   saccade helpers they share.
 - [PUPIL_SHIFT.md](PUPIL_SHIFT.md): the pupil shift OpenXR layer: rendering each eye from where the pupil is.
 - [HEAD_SMOOTHING.md](HEAD_SMOOTHING.md): the head smoothing OpenXR layer: a head without its small tremor.
+- [HEAD_VIEW.md](HEAD_VIEW.md): the head view OpenXR layer: pivot and snap views, the view further than the head.
 - [FIXATION_DEPTH.md](FIXATION_DEPTH.md): how the depth of the point the pilot looks at is measured and filtered.
 - [FAR_DEPTH.md](FAR_DEPTH.md): far depth, the disparity warp that separates distant objects from the terrain.
 - [FOCUS_MOTION.md](FOCUS_MOTION.md): the focus views' motion vectors and per-pixel depth exported to frame generation

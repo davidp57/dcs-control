@@ -42,6 +42,9 @@ jobs:
           - name: quadviews
             build: ./scripts/build-quadviews.ps1
             output: external/quadviews/bin/x64/Release
+          - name: head-view
+            build: ./scripts/fetch-integrations.ps1; ./scripts/build-head-view.ps1
+            output: artifacts/native/head-view
           - name: dcsqvcull  # the flag leaves out its *_gpu tests: they want a real graphics card (native/dcsqvcull/CMakeLists.txt)
             build: $env:DCSC_PILOT_BUSY = New-Item -ItemType File "$env:RUNNER_TEMP/pilot-busy.flag"; ./scripts/build-dcsqvcull.ps1
             output: artifacts/native/dcsqvcull
