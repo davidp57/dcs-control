@@ -2,7 +2,7 @@
 /* View and head: the keys of the pivot and the snap views, and the list of snap views. The layer in DCS reads no keyboard: the
  * program that reads the combinations (bindings.js) tells it what is pressed, so these keys are this PC's and no profile has them.
  * A view keeps its number (slot, 1 to 16) for as long as it exists: its key is that number's. */
-const HEAD_KEY_ROWS = [['headPivot','Pivot','Turns the pivot on and off.'],['headSetOrigin','Set origin','Makes ahead where you sit and look now, for the pivot and the snap views.'],['headReleaseOrigin','Release origin','Ahead is the headset’s own again.']];
+const HEAD_KEY_ROWS = [['headPivot','Pivot','Turns the pivot on and off.'],['headPivotHold','Hold pivot','On only while you hold it. If the pivot is already on, off while you hold it.'],['headSetOrigin','Set origin','Makes ahead where you sit and look now, for the pivot and the snap views.'],['headReleaseOrigin','Release origin','Ahead is the headset’s own again.']];
 const SNAP_MAX = 16, SNAP_LABEL_MAX = 40;
 /** The numbers of a view: [property, name, min, max, step, unit]. The ranges are the layer's own (HeadViewLayer.Check). */
 const SNAP_NUMBERS = [['yaw','Sideways',-180,180,1,'°','Right is positive, left negative.'],['pitch','Up and down',-85,85,1,'°','Up is positive, down negative.'],['rightCm','Move right',-100,100,1,'cm','Left is negative.'],
@@ -35,7 +35,7 @@ function headKeyNote(path) {
   const by = plain && Object.keys(HOTKEYS).find(k => HOTKEYS[k].used(profile) && sameKey(profile[k] ?? HOTKEYS[k].fallback, keyCode(plain))) || others.find(x => (x.press ?? 'Normal') === (c.press ?? 'Normal'))?.key;
   if (by) return `The ${keyOwner(by)} key is the same. Change one of them.`;
   const view = snapViewsOf(profile).find(v => v.slot === slotOf(path));
-  if (view?.hold && (c.press ?? 'Normal') === 'Normal' && others.some(x => PRESS_NAMES[x.press])) return 'Another function has a long or double press of the same buttons, so this view shows only for an instant. Give it buttons of its own.';
+  if ((view?.hold || path === 'headPivotHold') && (c.press ?? 'Normal') === 'Normal' && others.some(x => PRESS_NAMES[x.press])) return `Another function has a long or double press of the same buttons, so ${view ? 'this view shows' : 'this works'} only for an instant. Give it buttons of its own.`;
   return '';
 }
 const keyOwner = path => isHeadKey(path) ? headKeyName(path) : HOTKEYS[path].name;

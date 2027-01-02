@@ -26,7 +26,7 @@ static class HeadKeysTests
             int At(string name) => 4 * fields.TakeWhile(f => f.Name != name).Sum(f => f.Count);
             require(fields.Sum(f => f.Count) * 4 == HeadKeys.Size && At("magic") == 0 && At("version") == HeadKeys.VersionAt && At("size") == HeadKeys.SizeAt && At("writerPid") == HeadKeys.WriterPid && At("generation") == HeadKeys.Generation && At("beat") == HeadKeys.BeatAt && At("presses") == HeadKeys.Presses && At("held") == HeadKeys.Held, "The places of the fields.");
             var timeout = int.Parse(Regex.Match(header, @"kBeatTimeoutMs = (\d+);").Groups[1].Value, CultureInfo.InvariantCulture); require(timeout >= 4 * HeadKeys.BeatMilliseconds, "A beat may come late.");
-            require(HeadViewAction.All.Select(a => a.Index).SequenceEqual([0, 1, 2, .. Enumerable.Range(8, 16)]) && HeadViewAction.Find("headSnapView16")?.Index == 23 && HeadViewAction.Find("headSnapView17") is null, "The places of the actions.");
+            require(HeadViewAction.All.Select(a => a.Index).SequenceEqual([0, 1, 2, 3, .. Enumerable.Range(8, 16)]) && HeadViewAction.Find("headSnapView16")?.Index == 23 && HeadViewAction.Find("headSnapView17") is null, "The places of the actions.");
             require(HeadViewAction.All.All(a => BridgeAction.Find(a.Id) is null), "An action of both kinds.");
         });
 

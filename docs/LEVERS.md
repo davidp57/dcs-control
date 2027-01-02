@@ -487,7 +487,7 @@ file and loads the layer only while Pivot is on, or Snap views with at least one
 
 | Lever (UI name) | Keys | Default | What it does | Finds DCS | 2.9.33 | Verdict | Status |
 |---|---|---|---|---|---|---|---|
-| Pivot, On when DCS starts | [Pivot] Enabled, ActiveAtStart; pivot, pivotAtStart | 0, 0 | Turns the view further than the head; on from the start or with its key. Not with Keep VectorXR head rotation. | independent | yes | - | shipped option (off by default) |
+| Pivot, On when DCS starts | [Pivot] Enabled, ActiveAtStart; pivot, pivotAtStart | 0, 0 | Turns the view further than the head; on from the start, with its key, or while its second key is held (the keys are not in the file). Not with Keep VectorXR head rotation. | independent | yes | - | shipped option (off by default) |
 | Sideways multiplier, Sideways deadzone, Most added sideways | [Pivot] YawMultiplier, YawDeadzone, YawMaxExtra; pivotYawMultiplier, pivotYawDeadzone, pivotYawMaxExtra | 1.5, 8°, 120° | How much further, from where on, and how much at most. | independent | yes | - | shipped option (off by default) |
 | Up and down multiplier, Up and down deadzone, Most added up and down | [Pivot] PitchMultiplier, PitchDeadzone, PitchMaxExtra; pivotPitchMultiplier, pivotPitchDeadzone, pivotPitchMaxExtra | 1.5, 8°, 120° | The same for the pitch; a multiplier of 1 leaves it alone. | independent | yes | - | shipped option (off by default) |
 | Fade time, Pivot smoothing | [Pivot] RampSeconds, Smoothing; pivotRampSeconds, pivotSmoothing | 0.35 s, 0.2 | How softly it comes on and goes, and how closely the added turn follows the head. | independent | yes | - | shipped option (off by default) |

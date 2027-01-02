@@ -671,6 +671,12 @@ void keys_and_settings(const fs::path& dll, const fs::path& work) {
     app.press(action::pivot);
     f.fly(100);
     at(-20, "its key turns it off");
+    app.hold(action::pivot_hold, true);
+    for (int i = 0; i < 100; ++i) { ++app.block->beat; f.fly(1); }
+    at(-30, "held, the other key turns it on");
+    app.hold(action::pivot_hold, false);
+    f.fly(100);
+    at(-20, "and off when it is let go");
     app.press(action::snap_view_1);
     f.fly(1);
     check(yaw() < -18 && yaw() > -25, "a snap view starts from there", yaw());

@@ -96,7 +96,8 @@ half a second no action counts as held.
 | 0 | Pivot on and off |
 | 1, 2 | Set origin, release origin |
 | 8 to 23 | Snap view 1 to 16 |
-| 3 to 7, 24 to 31 | Reserved |
+| 3 | Pivot the other way round while it is held: on when it is off, off when it is on |
+| 4 to 7, 24 to 31 | Reserved |
 
 ## Checks
 

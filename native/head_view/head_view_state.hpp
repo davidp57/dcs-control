@@ -48,6 +48,7 @@ struct Views {
 // What the pilot wants now. The counters say that something was asked again, though its value is the same.
 struct Wanted {
     bool pivot{};
+    bool pivot_held{};  // its held key is down, and has switched it
     int snap{-1};
     unsigned snap_asked{}, origin_asked{};
     bool origin{};  // set (true) or released

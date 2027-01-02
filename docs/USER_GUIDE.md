@@ -599,11 +599,12 @@ Turning it on or off applies at the next launch. To compare in flight, press **A
 Off by default and not flown much yet. Past a small angle, the deadzone, your view turns further than your head, so you can check six without turning all the way round. It is under **View and head**.
 
 1. Turn on **Pivot**.
-2. Under **Keys**, press **Bind** beside **Pivot key** and choose a key or a joystick button. One press turns it on, the next one off. With **On when DCS starts** you need no key.
+2. Under **Keys**, press **Bind** beside **Pivot key** and choose a key or a joystick button. One press turns it on, the next one off. With **On when DCS starts** you need no key. **Hold pivot key** turns it on only while you hold it. You can have both keys.
 3. Press **Launch DCS**.
 
 - **Sideways multiplier** and **Up and down multiplier**: at 2, each degree past the deadzone counts twice. 1 adds nothing.
 - **Advanced** has the deadzones, the most it may add, how long it takes to come on, and its smoothing.
+- If the pivot is already on, **Hold pivot key** turns it off while you hold it. Give that key buttons that no long or double press uses.
 - **Set origin** makes ahead where you sit and look now, for the pivot and the snap views. **Release origin** goes back to the headset's own.
 - The values change while DCS runs. Your keys are this PC's, for every preset, and a changed one works from the next launch.
 - Only one function may turn your view: **Launch DCS** refuses Pivot or Snap views together with **Keep VectorXR head rotation**. XRNeckSafer adds to them as well, so turn it off for DCS.
@@ -637,11 +638,12 @@ Pivot and Snap Views work as in VectorXR, with the same units and signs, so you 
 | A snap view's Yaw, Pitch | Sideways, Up and down |
 | Its position: right, up, forward (cm) | Move right, Move up, Move forward |
 | Its Transition | Time to get there |
-| A control on Hold, or on Toggle | **Only while its key is held** on, or off |
+| Pivot: a control on Toggle, or on Hold | **Pivot key**, or **Hold pivot key** |
+| A snap view: a control on Hold, or on Toggle | **Only while its key is held** on, or off |
 
 The same numbers are in VectorXR's file `%LOCALAPPDATA%\VectorXR\config\settings.json`, under `pivotxr`. Then press **Bind** for each key and press the buttons again: VectorXR's buttons are not copied. At the end, turn off **Keep VectorXR head rotation**.
 
-Not here: a pivot held with its button, several controls for one view, Stepped mode, Deadzone Transition, a multiplier for each direction, moving the head with the turn, and nudges.
+Not here: several controls for one view, Stepped mode, Deadzone Transition, a multiplier for each direction, moving the head with the turn, and nudges.
 
 ### 3D headphone audio
 

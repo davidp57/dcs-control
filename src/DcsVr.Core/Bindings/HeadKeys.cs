@@ -13,7 +13,7 @@ public sealed record HeadViewAction(string Id, string Name, int Index)
     public int? SnapView => Index >= FirstSnapView ? Index - FirstSnapView + 1 : null;
     public static IReadOnlyList<HeadViewAction> All { get; } =
     [
-        new("headPivot", "Pivot", 0), new("headSetOrigin", "Set origin", 1), new("headReleaseOrigin", "Release origin", 2),
+        new("headPivot", "Pivot", 0), new("headSetOrigin", "Set origin", 1), new("headReleaseOrigin", "Release origin", 2), new("headPivotHold", "Hold pivot", 3),
         .. Enumerable.Range(0, SnapViews).Select(i => new HeadViewAction("headSnapView" + Number(i), "Snap view " + Number(i), FirstSnapView + i)),
     ];
     public static HeadViewAction? Find(string id) => All.FirstOrDefault(a => a.Id == id);

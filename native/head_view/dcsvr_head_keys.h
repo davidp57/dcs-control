@@ -24,7 +24,8 @@ namespace action {
 constexpr std::uint32_t pivot = 0;           // on and off
 constexpr std::uint32_t set_origin = 1;      // ahead is where the head is now
 constexpr std::uint32_t release_origin = 2;  // ahead is the headset's own again
-constexpr std::uint32_t snap_view_1 = 8;     // to 23 = snap view 16; 3 to 7 and 24 to 31 are reserved
+constexpr std::uint32_t pivot_hold = 3;      // the other way round while it is held
+constexpr std::uint32_t snap_view_1 = 8;     // to 23 = snap view 16; 4 to 7 and 24 to 31 are reserved
 }  // namespace action
 
 #pragma pack(push, 4)

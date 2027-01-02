@@ -69,6 +69,10 @@ private:
 inline void apply_keys(Wanted& wanted, const Keys& keys, std::array<bool, kSnapViews>& held, const Views& views) {
     using namespace dcsvr_head_keys;
     if (views.pivot.enabled && keys.presses[action::pivot] % 2) wanted.pivot = !wanted.pivot;
+    // Held, it is the other way round: on when it was off, and off for a moment when it is on. The same while the other key switches it.
+    const bool hold = views.pivot.enabled && keys.held[action::pivot_hold];
+    if (views.pivot.enabled && hold != wanted.pivot_held) wanted.pivot = !wanted.pivot;
+    wanted.pivot_held = hold;
     // With nothing on there is no view to set it for, and it must not come up later.
     if (views.any() && keys.presses[action::set_origin]) { wanted.origin = true; ++wanted.origin_asked; }
     if (views.any() && keys.presses[action::release_origin]) { wanted.origin = false; ++wanted.origin_asked; }

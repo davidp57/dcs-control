@@ -196,8 +196,10 @@ void apply_settings_locked(Settings&& s) {
     const bool was = settings.views.pivot.enabled;
     settings = std::move(s);
     const PivotSettings& p = settings.views.pivot;
-    if (!p.enabled) wanted.pivot = false;
-    else if (!was) wanted.pivot = p.active_at_start;
+    if (!p.enabled || !was) {
+        wanted.pivot = p.enabled && p.active_at_start;
+        wanted.pivot_held = false;  // a key still down counts at the next look
+    }
     if (wanted.snap >= 0 && !settings.views.snaps[static_cast<std::size_t>(wanted.snap)].defined) wanted.snap = -1;
     log_settings();
     log_wanted("settings", before);
