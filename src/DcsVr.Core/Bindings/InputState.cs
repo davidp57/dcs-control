@@ -65,7 +65,8 @@ public sealed class DeviceTracker(InputDevice device)
 
     public InputDevice Device { get; } = device;
 
-    public IReadOnlyList<InputChange> Update(ReadOnlySpan<byte> state)
+    /// <param name="settling">The device was only just opened: what it holds is remembered and told to nobody.</param>
+    public IReadOnlyList<InputChange> Update(ReadOnlySpan<byte> state, bool settling = false)
     {
         for (var button = 0; button < MaxButtons; button++) _next[button] = button < Device.Buttons && (state[MaxHats * 4 + button] & 0x80) != 0;
         for (var hat = 0; hat < MaxHats; hat++)
@@ -74,7 +75,7 @@ public sealed class DeviceTracker(InputDevice device)
             for (var direction = 0; direction < 4; direction++) _next[MaxButtons + hat * 4 + direction] = Points(angle, (HatDirection)direction);
         }
         List<InputChange>? changes = null;
-        if (_primed)
+        if (_primed && !settling)
             for (var i = 0; i < _next.Length; i++)
                 if (_next[i] != _held[i]) (changes ??= []).Add(new(Input(i), _next[i]));
         (_held, _next) = (_next, _held); _primed = true;
