@@ -28,7 +28,7 @@ public sealed record FolderState(bool Usable, string? Problem = null);
 /// manifest's library_path are not found as soon as the path has one non-ASCII letter, also one of the ANSI code page
 /// ("José" on Windows-1252). Reproduced with the loader's own code (tests/native/loader_path_probe.cpp). So the test is
 /// plain ASCII, not "fits the code page". Users whose state folder is ASCII keep exactly the folder they have.
-/// Candidates, in order: the usual folder (ASCII); %ProgramData%\DcsControl-&lt;user SID&gt;, created with only this
+/// Candidates, in order: the usual folder (ASCII); %ProgramData%\DcsControlFork-&lt;user SID&gt;, created with only this
 /// user, SYSTEM and the administrators allowed (another account can neither write there nor rename or replace the folder:
 /// ProgramData grants others no delete-child right); the usual folder's 8.3 short name when Windows has an ASCII one
 /// (8.3 names can hold OEM code page letters, and volumes can have them turned off). A folder next to the app is not a
@@ -37,7 +37,7 @@ public sealed record FolderState(bool Usable, string? Problem = null);
 /// </summary>
 public static class LayerLocation
 {
-    public const string ProgramDataPrefix = "DcsControl-";
+    public const string ProgramDataPrefix = Fork.Id + "-";
 
     /// <summary>True when every character of <paramref name="path"/> is 7-bit ASCII.</summary>
     public static bool IsAscii(string path)
@@ -46,7 +46,7 @@ public static class LayerLocation
         return true;
     }
 
-    /// <summary>The ProgramData layer folders (DcsControl-&lt;this user's SID&gt;) that recorded paths lie in. The folder
+    /// <summary>The ProgramData layer folders (DcsControlFork-&lt;this user's SID&gt;) that recorded paths lie in. The folder
     /// is chosen again in every session (<see cref="For"/>): when its check fails later, the layers move, and the folder
     /// an earlier session used is known only from the record. Back to stock DCS hands these to <see cref="RemoveUnused"/>
     /// too, which removes one only when it is this user's own (<see cref="SafeFolder.Check"/>).</summary>

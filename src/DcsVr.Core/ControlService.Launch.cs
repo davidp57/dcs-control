@@ -56,6 +56,7 @@ public sealed partial class ControlService
     /// </summary>
     public LaunchSync SyncApplied(VrProfile? draft, InventorySnapshot inventory)
     {
+        RefuseWhileOfficialManagesDcs();
         var sync = SyncFiles(draft, inventory);
         // The combinations go with the draft: a launch of the applied profile (the command line) keeps the applied ones.
         if (draft is not null)

@@ -323,7 +323,8 @@ public static class ProfileValidation
         // other keys are read by modules that take keyboard keys only.
         foreach (var (value, code, what) in new[] { (profile.NeuralToggleKey, "neural-hotkey", "DLSS 5 toggle"), (profile.EngineToggleKey, "engine-hotkey", "Engine Optimizations switch"),
             (profile.PupilShiftToggleKey, "pupil-hotkey", "Pupil shift switch"), (profile.DepthBoostToggleKey, "depth-hotkey", "Depth boost switch"),
-            (profile.FarDepthToggleKey, "far-depth-hotkey", "Far depth switch"), (profile.ColorModeKey, "color-hotkey", "color mode"), (profile.AudioToggleKey, "audio-hotkey", "3D audio switch") })
+            (profile.FarDepthToggleKey, "far-depth-hotkey", "Far depth switch"), (profile.ColorModeKey, "color-hotkey", "color mode"), (profile.AudioToggleKey, "audio-hotkey", "3D audio switch"),
+            (profile.HeadSmoothingToggleKey, "smoothing-hotkey", "Head smoothing switch") })
             if (NeuralHotkeys.TryParseJoystick(value, out _)) Error(code, $"The {what} takes a keyboard key only. Joystick buttons work for the headset panel and frame generation keys.");
         bool Joystick(string? value) => NeuralHotkeys.TryParseJoystick(value, out _);
         Key(profile.NeuralToggleKey, NeuralHotkeys.Default, profile.UsesNeuralToggleKey, "neural-hotkey", "DLSS 5 toggle");
@@ -429,10 +430,13 @@ public static class ProfileValidation
             (profile.UsesFarDepth, profile.FarDepthToggleKey, NeuralHotkeys.FarDepthDefault, "Far depth switch"), (profile.UsesColorModeKey, profile.ColorModeKey, NeuralHotkeys.ColorModeDefault, "color mode key"),
             (profile.UsesAudioToggleKey, profile.AudioToggleKey, NeuralHotkeys.AudioDefault, "3D audio switch"), (profile.UsesFrameGenModeKey, profile.FrameGenModeKey, NeuralHotkeys.FrameGenModeDefault, "frame generation key"),
             (profile.UsesHeadsetPanel, profile.DiagnosticOverlayKey, NeuralHotkeys.DiagnosticDefault, "headset panel"),
+            (profile.UsesHeadSmoothing, profile.HeadSmoothingToggleKey, HeadSmoothingLayer.DefaultKey, "Head smoothing switch"),
         }.Where(k => k.Used).Select(k => (Key: NeuralHotkeys.TryParse(k.Value ?? k.Fallback, out var key) ? key : default, k.What)).ToArray();
         for (var i = 0; i < keysInUse.Length; i++)
             foreach (var other in keysInUse.Skip(i + 1).Where(k => NeuralHotkeys.AltGrWorksBoth(keysInUse[i].Key, k.Key)))
                 issues.Add(new("hotkey-conflict", IssueSeverity.Warning, $"The {keysInUse[i].What} ({NeuralHotkeys.Label(keysInUse[i].Key)}) and the {other.What} ({NeuralHotkeys.Label(other.Key)}) both react to AltGr+{NeuralHotkeys.Label(other.Key with { Modifiers = other.Key.Modifiers & 4 })}. Choose another key for one of them."));
+        Key(profile.HeadSmoothingToggleKey, HeadSmoothingLayer.DefaultKey, profile.UsesHeadSmoothing, "smoothing-hotkey", "Head smoothing switch");
+        HeadSmoothingLayer.Check(profile, keysInUse.Where(k => k.What != "Head smoothing switch").Select(k => k.Key), Error);
         // 3D headphone audio: the values the module takes (binaural_config.h), its key, and DCS's sound output.
         if (profile.UsesBinauralAudio)
         {

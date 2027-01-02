@@ -252,7 +252,7 @@ if ($forBuild) {
             'artifacts/native/cheeky/bin/Release/CheekyOpenXRLayer.dll', 'artifacts/native/cheeky/bin/Release/standalone-loader/dxgi.dll',
             'artifacts/native/ofxr-djules75/XR_APILAYER_XRFrameBridge_diagnostic.dll',
             'external/quadviews/bin/x64/Release/XR_APILAYER_MBUCCHIA_quad_views_foveated.dll', 'external/quadviews/bin/x64/Release/openxr-api-layer.json', 'external/quadviews/bin/x64/Release/settings.cfg',
-            'native/dcs-cpu-opt/THIRD_PARTY_NOTICES.txt', 'LICENSE', 'distribution-policy.json',
+            'native/dcs-cpu-opt/THIRD_PARTY_NOTICES.txt', 'native/head_smoothing/LICENSE-dcs-hmd-smoothing.txt', 'LICENSE', 'distribution-policy.json',
             ".cache/nuget/microsoft.web.webview2/$webView2/LICENSE.txt", ".cache/nuget/microsoft.web.webview2/$webView2/NOTICE.txt",
             'src/DcsVr.Core/ThirdParty/PureHDF/LICENSE.md', 'src/DcsVr.Core/ThirdParty/PureHDF/3rd-party-licenses.md', 'src/DcsVr.Core/ThirdParty/PureHDF/C-Blosc2-LICENSE.txt',
             'external/cheeky/LICENSE', '.cache/packages/ofxr/LICENSE', 'external/ofxr-djules75/LICENSE', 'external/ofxr-djules75/THIRD_PARTY.md',

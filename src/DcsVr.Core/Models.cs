@@ -60,7 +60,7 @@ public enum GVisionMode { Auto, Complement, Full }
 /// skip a range already prefetched within the window ([Prefetch] in DcsQvCull.ini, an engine optimization).</summary>
 public enum PrefetchFix { Off, Observe, Skip }
 
-public sealed record VrProfile
+public sealed partial record VrProfile
 {
     public int SchemaVersion { get; init; } = 1;
     /// <summary>Developer options (0.7): shows the settings that are for working on DCS Control, not for flying:

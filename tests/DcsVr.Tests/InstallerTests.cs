@@ -24,15 +24,6 @@ static class InstallerTests
 
     public static void Register()
     {
-        Test("An installation from before the rename keeps its state folder; a new one uses DcsControl", () =>
-        {
-            var fresh = Path.Combine(root, "rename/fresh"); Directory.CreateDirectory(fresh);
-            Require(ControlService.StateRootIn(fresh) == Path.Combine(fresh, "DcsControl"));
-            var earlier = Path.Combine(root, "rename/earlier"); Directory.CreateDirectory(Path.Combine(earlier, "DcsVrControl"));
-            Require(ControlService.StateRootIn(earlier) == Path.Combine(earlier, "DcsVrControl"), "the backups of an existing install stay where they are");
-            Directory.CreateDirectory(Path.Combine(earlier, "DcsControl")); File.WriteAllText(Path.Combine(earlier, "DcsControl", "settings.json"), "{}");
-            Require(ControlService.StateRootIn(earlier) == Path.Combine(earlier, "DcsControl"));
-        });
         Test("Application install, upgrade, uninstall preserve unowned files", () =>
         {
             var source1 = ReleaseFixture("upgrade-v1", "1", "first"); var source2 = ReleaseFixture("upgrade-v2", "2", "second"); var target = Path.Combine(root, "app-install/upgrade");

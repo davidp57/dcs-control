@@ -37,10 +37,10 @@
 #include "version.h"  // written by scripts/build-setup.ps1 from Directory.Build.props
 
 namespace {
-constexpr wchar_t kSetupTitle[] = L"DCS Control " DCSC_VERSION_TEXT L" Setup";
-constexpr wchar_t kUninstallTitle[] = L"Uninstall DCS Control";
+constexpr wchar_t kSetupTitle[] = L"DCS Control (fork) " DCSC_VERSION_TEXT L" Setup";
+constexpr wchar_t kUninstallTitle[] = L"Uninstall DCS Control (fork)";
 constexpr wchar_t kUninstallerName[] = L"Uninstall DCS Control.exe";
-constexpr wchar_t kDefaultUninstallKey[] = L"HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DcsControl";
+constexpr wchar_t kDefaultUninstallKey[] = L"HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DcsControlFork";
 constexpr char kMarker[8] = {'D', 'C', 'S', 'C', 'S', 'F', 'X', '1'};
 constexpr size_t kTrailer = 32 + 8 + 8 + 8;  // SHA-256, offset, length, marker
 // The program's words when its rollback failed (Transactions.cs Apply, ApplicationInstaller.cs Install).
@@ -520,7 +520,7 @@ std::wstring FindRelease(const std::wstring& folder) {
     return found;
 }
 
-std::wstring DefaultDestination() { return KnownFolder(FOLDERID_LocalAppData) + L"\\Programs\\DcsControl"; }
+std::wstring DefaultDestination() { return KnownFolder(FOLDERID_LocalAppData) + L"\\Programs\\DcsControlFork"; }
 std::wstring StartMenuFolder(const Options& options) { return options.startMenu.empty() ? KnownFolder(FOLDERID_Programs) : options.startMenu; }
 std::wstring DesktopFolder(const Options& options) { return options.desktop.empty() ? KnownFolder(FOLDERID_Desktop) : options.desktop; }
 bool Installed(const std::wstring& folder) { return !folder.empty() && Exists(folder + L"\\installation.json"); }
@@ -550,34 +550,17 @@ std::wstring ExistingInstallation(const Options& options) {
     return Installed(DefaultDestination()) ? DefaultDestination() : std::wstring();
 }
 
-// The state folder the app uses (profiles, settings, DCS backups, logs), as ControlService.StateRootIn picks it:
-// DcsControl, or DcsVrControl (its name before 0.5.0) when only that one holds a state. Only this folder is what the CLI's
-// status describes, so only this one is ever offered for deletion.
-// A DcsControl folder with nothing but resolve\ (the engine module's addresses, written in flight) holds no state.
-bool HoldsState(const std::wstring& folder) {
-    if (!IsFolder(folder)) return false;
-    WIN32_FIND_DATAW item{};
-    const HANDLE find = FindFirstFileW((folder + L"\\*").c_str(), &item);
-    if (find == INVALID_HANDLE_VALUE) return true;  // cannot be read: taken as the one in use
-    bool holds = false;
-    do {
-        const std::wstring name = item.cFileName;
-        holds = name != L"." && name != L".." && _wcsicmp(item.cFileName, L"resolve") != 0;
-    } while (!holds && FindNextFileW(find, &item));
-    FindClose(find);
-    return holds;
-}
+// The state folder the app uses (profiles, settings, DCS backups, logs), as ControlService.StateRootIn picks it. Only this
+// folder is what the CLI's status describes, so only this one is ever offered for deletion: never the official version's.
 std::vector<std::wstring> StateFolders(const Options& options) {
     if (!options.state.empty()) return {options.state};
-    const std::wstring local = KnownFolder(FOLDERID_LocalAppData);
-    const std::wstring current = local + L"\\DcsControl", earlier = local + L"\\DcsVrControl";
-    if (IsFolder(earlier) && !HoldsState(current)) return {earlier};
+    const std::wstring current = KnownFolder(FOLDERID_LocalAppData) + L"\\DcsControlFork";
     if (IsFolder(current)) return {current};
     return {};
 }
 
 // The OpenXR layer folder the app uses instead of the state folder when that one is not plain ASCII (LayerLocation:
-// %ProgramData%\DcsControl-<this user's SID>). Only looked at, never deleted here; empty when it cannot be named.
+// %ProgramData%\DcsControlFork-<this user's SID>). Only looked at, never deleted here; empty when it cannot be named.
 std::wstring LayerFolder() {
     HANDLE token = nullptr;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return std::wstring();
@@ -594,7 +577,7 @@ std::wstring LayerFolder() {
     const std::wstring name = sid;
     LocalFree(sid);
     const std::wstring programData = KnownFolder(FOLDERID_ProgramData);
-    return programData.empty() ? std::wstring() : programData + L"\\DcsControl-" + name;
+    return programData.empty() ? std::wstring() : programData + L"\\DcsControlFork-" + name;
 }
 
 std::wstring Size(uint64_t bytes) {
@@ -983,14 +966,14 @@ void CheckChoices() {
     EnableWindow(Item(kPrimary), warning.empty());
 }
 
-// The folder a pick in the folder dialog means: an installation or an empty folder as it is, otherwise a DcsControl
+// The folder a pick in the folder dialog means: an installation or an empty folder as it is, otherwise a DcsControlFork
 // folder inside it (never the files of another program, a drive or Documents).
 std::wstring Suggested(const std::wstring& picked) {
     const std::wstring folder = FullPath(picked);
     if (Ours(folder) || (folder.size() > 3 && FolderEmpty(folder))) return folder;
     const std::wstring name = folder.substr(folder.find_last_of(L'\\') + 1);
-    if (Same(name, L"DcsControl") || Same(name, L"DCS Control")) return folder;
-    return (folder.back() == L'\\' ? folder : folder + L"\\") + L"DcsControl";
+    if (Same(name, L"DcsControlFork") || Same(name, L"DCS Control (fork)")) return folder;
+    return (folder.back() == L'\\' ? folder : folder + L"\\") + L"DcsControlFork";
 }
 
 void Browse() {
@@ -1020,9 +1003,9 @@ void Browse() {
 std::wstring PrepareFolder(const std::wstring& typed) {
     if (typed.empty() || PathIsRelativeW(typed.c_str())) return L"Enter a full folder path, for example C:\\Games\\DcsControl.";
     const std::wstring folder = FullPath(typed);
-    if (folder.size() <= 3) return L"Choose a folder, not the top of a drive. For example " + folder.substr(0, 2) + L"\\DcsControl.";
+    if (folder.size() <= 3) return L"Choose a folder, not the top of a drive. For example " + folder.substr(0, 2) + L"\\DcsControlFork.";
     if (Same(folder, KnownFolder(FOLDERID_Profile)) || Same(folder, KnownFolder(FOLDERID_Documents)) || Same(folder, KnownFolder(FOLDERID_Desktop)))
-        return L"Choose a folder of its own for DCS Control, for example " + folder + L"\\DcsControl.";
+        return L"Choose a folder of its own for DCS Control, for example " + folder + L"\\DcsControlFork.";
     for (const KNOWNFOLDERID* id : {&FOLDERID_Windows, &FOLDERID_ProgramFiles, &FOLDERID_ProgramFilesX86})
         if (Within(folder, KnownFolder(*id)))
             return L"Windows only lets administrators install there, and DCS Control installs for your user without administrator rights. Choose a folder in your user folder or on another drive, for example D:\\Games\\DcsControl.";
@@ -1106,10 +1089,10 @@ void Finish() {
         Header(progress.ok ? done : failed, L"Version " DCSC_VERSION_TEXT);
         if (progress.ok) {
             // Only the shortcuts that are there: one Windows refused is a line in the log, not a failed installation.
-            const bool menu = Exists(StartMenuFolder(g_ui.options) + L"\\DCS Control.lnk"), desktop = Exists(DesktopFolder(g_ui.options) + L"\\DCS Control.lnk");
+            const bool menu = Exists(StartMenuFolder(g_ui.options) + L"\\DCS Control (fork).lnk"), desktop = Exists(DesktopFolder(g_ui.options) + L"\\DCS Control (fork).lnk");
             text = L"DCS Control " DCSC_VERSION_TEXT L" is in " + g_ui.options.destination + L".\n\nOpen it "
                 + (menu ? (desktop ? L"from the Start menu or the desktop shortcut" : L"from the Start menu") : desktop ? L"from the desktop shortcut" : L"with DcsControl.exe in that folder")
-                + L". To remove it, use Settings \u2192 Apps \u2192 DCS Control \u2192 Uninstall.";
+                + L". To remove it, use Settings \u2192 Apps \u2192 DCS Control (fork) \u2192 Uninstall.";
         }
     }
     if (!progress.ok) text = progress.error + L"\n\nThe log has the details: " + g_log;
@@ -1459,8 +1442,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         g_ui.upgrade = !existing.empty();
         if (chosen.destination.empty()) chosen.destination = g_ui.upgrade ? existing : DefaultDestination();
         if (g_ui.upgrade) {
-            chosen.desktopShortcut = Exists(DesktopFolder(chosen) + L"\\DCS Control.lnk");
-            chosen.startMenuShortcut = Exists(StartMenuFolder(chosen) + L"\\DCS Control.lnk");
+            chosen.desktopShortcut = Exists(DesktopFolder(chosen) + L"\\DCS Control (fork).lnk");
+            chosen.startMenuShortcut = Exists(StartMenuFolder(chosen) + L"\\DCS Control (fork).lnk");
             g_ui.existingVersion = EntryValue(chosen, L"DisplayVersion");
         }
         g_ui.needed = PayloadUnpackedBytes(payload);

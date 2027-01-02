@@ -44,7 +44,7 @@ function Split-AllowedSkips([string[]]$Found, [object[]]$Allow) {
 #   - any line of a test-skips.txt: each build writes one when its tests run, empty when nothing skipped.
 # Each is a problem unless an allowlist entry matches its text. Returns { Problems; Allowed; Missing }: Missing names a
 # skip list that was not written (the tests did not run, so whether they skip is not known).
-$NativeSkipLists = @('dcsqvcull', 'dcs-cpu-opt', 'pupil-shift', 'binaural')
+$NativeSkipLists = @('dcsqvcull', 'dcs-cpu-opt', 'pupil-shift', 'binaural', 'head-smoothing')
 function Get-NativeSkipProblems([string]$NativeRoot, [object[]]$Allow) {
     if ($null -eq $Allow) { $Allow = Read-ReleaseSkipAllowlist }
     $found = [Collections.Generic.List[string]]::new(); $missing = [Collections.Generic.List[string]]::new()

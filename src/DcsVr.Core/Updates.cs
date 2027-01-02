@@ -103,12 +103,12 @@ public sealed partial class Updates
     /// <param name="handler">Replaces the network (tests and the offline verification); null uses HTTPS.</param>
     /// <param name="currentVersion">The installed version; <see cref="ProductInfo.Version"/> by default.</param>
     /// <param name="publicKeyPem">The release key; <see cref="PublicKeyPem"/> by default (the offline verification signs its fixture with its own).</param>
-    /// <param name="downloadRoot">Where setups are downloaded; %TEMP%\DcsControl-update by default.</param>
+    /// <param name="downloadRoot">Where setups are downloaded; %TEMP%\DcsControlFork-update by default.</param>
     public Updates(string stateRoot, HttpMessageHandler? handler = null, Func<DateTimeOffset>? clock = null, string? currentVersion = null, string? publicKeyPem = null, string? downloadRoot = null)
     {
         _stateRoot = Path.GetFullPath(stateRoot); _handler = handler; _clock = clock ?? (() => DateTimeOffset.UtcNow);
         CurrentVersion = currentVersion ?? ProductInfo.Version; _publicKeyPem = publicKeyPem ?? PublicKeyPem;
-        DownloadRoot = Path.GetFullPath(downloadRoot ?? Path.Combine(Path.GetTempPath(), "DcsControl-update"));
+        DownloadRoot = Path.GetFullPath(downloadRoot ?? Path.Combine(Path.GetTempPath(), Fork.Id + "-update"));
     }
     public string CurrentVersion { get; }
     public string DownloadRoot { get; }
@@ -131,7 +131,9 @@ public sealed partial class Updates
     /// Never throws: a failure is returned as the check's error, with the update found earlier kept.</summary>
     public async Task<UpdateCheck> Check(bool force = false, CancellationToken cancel = default)
     {
-        var now = _clock(); var cached = Cached();
+        var now = _clock();
+        if (_handler is null) return new(now, CurrentVersion, null, Fork.NoUpdates);
+        var cached = Cached();
         if (!force && cached is not null && cached.CheckedAt <= now && now - cached.CheckedAt < (cached.Error is null ? Interval : RetryInterval)) return cached;
         UpdateCheck result;
         try
@@ -533,7 +535,9 @@ public sealed partial class Updates
 
     private HttpClient Client(TimeSpan timeout)
     {
-        var client = _handler is null ? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All }, disposeHandler: true) : new HttpClient(_handler, disposeHandler: false);
+        // The one way to the network in this class: closed in this modified version, whatever asks.
+        if (_handler is null) throw new InvalidOperationException(Fork.NoUpdates);
+        var client = new HttpClient(_handler, disposeHandler: false);
         client.Timeout = timeout;
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("DcsControl", ReleaseVersion.Parse(CurrentVersion)?.ToString() ?? "0"));
         return client;

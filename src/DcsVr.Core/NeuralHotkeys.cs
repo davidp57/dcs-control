@@ -172,7 +172,7 @@ public static class NeuralHotkeys
     }
 
     /// <summary>Keys that work on their own; every other key needs Ctrl, Alt or Shift so typing never triggers it.</summary>
-    public static bool WorksAlone(int vk) => vk is >= 0x70 and <= 0x87 or 0x13 or 0x91 or 0x2D or 0x24 or 0x23 or 0x21 or 0x22;
+    public static bool WorksAlone(int vk) => vk is >= 0x70 and <= 0x88 or 0x13 or 0x91 or 0x2D or 0x24 or 0x23 or 0x21 or 0x22;
 
     /// <summary>Why the key cannot be used, or null when it can. Off is always allowed.</summary>
     public static string? Problem(Hotkey key)

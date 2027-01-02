@@ -63,6 +63,7 @@ progress{accent-color:var(--am);height:8px}
 .rail{min-height:0;background:var(--bg2);border-right:1px solid var(--ln);display:flex;flex-direction:column;padding:14px 10px 12px;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--ln2) transparent}
 .brand{display:flex;align-items:center;gap:8px;font:700 20px/1 var(--dis);letter-spacing:.5px;white-space:nowrap;padding:0 6px 14px;-webkit-app-region:drag;app-region:drag}
 .brand b{color:var(--am);font-weight:700}
+.brand small{display:block;margin-top:3px;font-size:11px;font-weight:400;color:var(--mu)}
 .find{display:flex;align-items:center;gap:8px;flex:none;height:36px;padding:0 10px;border:1px solid var(--ln2);border-radius:6px;color:var(--mu);margin-bottom:10px;white-space:nowrap}
 .find:hover{color:var(--tx)}
 .find .ic{width:16px}

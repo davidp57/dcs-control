@@ -95,7 +95,7 @@ static class BindingsTests
 
         test("Bindings: the bridge key carries the combination's modifiers and typing never is a combination", () =>
         {
-            require(BridgeAction.All.Select(a => a.BridgeKey).SequenceEqual(Enumerable.Range(0x7F, 9)) && BridgeAction.All.All(a => typeof(VrProfile).GetProperty(char.ToUpperInvariant(a.Id[0]) + a.Id[1..])?.PropertyType == typeof(string)), "Every action is an in-flight key of the profile, F16 to F24.");
+            require(BridgeAction.All.Select(a => a.BridgeKey).SequenceEqual(Enumerable.Range(0x7F, 10)) && BridgeAction.All.All(a => typeof(VrProfile).GetProperty(char.ToUpperInvariant(a.Id[0]) + a.Id[1..])?.PropertyType == typeof(string)), "Every action is an in-flight key of the profile, F16 to F24 and the number after them.");
             require(new KeyBinding("engineToggleKey", [Button(Stick, 1)]).Bridge.Code == "129:0" && new KeyBinding("engineToggleKey", [Key(BindingKeys.Shift), Key(BindingKeys.Control), Button(Stick, 1)]).Bridge.ToString() == "Ctrl+Shift+F18", "Bridge key.");
             foreach (var action in BridgeAction.All) require(NeuralHotkeys.TryParse(new KeyBinding(action.Id, [Button(Stick, 1)]).Bridge.Code, out var key) && NeuralHotkeys.Problem(key) is null, "DCS Control refuses the bridge key of " + action.Id);
             BindingInput[][] refused = [[], [Key(0x4B)], [Key(BindingKeys.Control)], [Key(BindingKeys.Control), Key(BindingKeys.Alt)], [Key(BindingKeys.Alt), Key(0x73)], [Key(0x81)], [Key(0x7F), Button(Stick, 1)], [new BindingInput()], [Button(Stick, 128)], [Button("", 1)], [Button(Stick, 1) with { Key = 65 }], [.. Enumerable.Range(0, 5).Select(i => Button(Stick, i))]];

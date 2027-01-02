@@ -32,7 +32,7 @@ const joyCode = j => `joy:${hex4(j[0])}:${hex4(j[1])}:${j[2]}`;
 const hotkeyText = (value, fallback, list) => combinationText(value ?? fallback, list) || (j => j ? 'Joystick button '+j[2] : (k => k?.[0] ? keyLabel(k) : 'Not assigned')(parseKey(value ?? fallback) ?? parseKey(fallback)))(parseJoy(value ?? fallback));
 /** The same key or button (NeuralHotkeys.Same). */
 const sameKey = (a, b) => { const ja = parseJoy(a), jb = parseJoy(b); if (ja || jb) return Boolean(ja && jb && joyCode(ja) === joyCode(jb)); const ka = parseKey(a), kb = parseKey(b); return Boolean(ka && kb && ka[0] && keyCode(ka) === keyCode(kb)); };
-const worksAlone = vk => (vk >= 0x70 && vk <= 0x87) || [19,145,45,36,35,33,34].includes(vk);
+const worksAlone = vk => (vk >= 0x70 && vk <= 0x88) || [19,145,45,36,35,33,34].includes(vk);
 /** Why a key cannot be used, as NeuralHotkeys.Problem says it; null when it can. */
 function keyProblem([vk,mods]) {
   if (!vk) return null;
@@ -52,11 +52,13 @@ const HOTKEYS = {
   colorModeKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey'],used:p => !p.desktop,name:'Color mode',fallback:'Off'},
   // GitHub #68: cycles Native, Auto, 2× and 3× in flight.
   frameGenModeKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => !p.desktop && p.frameGen !== 'Off',name:'frame generation',fallback:'Off'},
+  headSmoothingToggleKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => Boolean(p.headSmoothing && !p.desktop),name:'Head smoothing',fallback:'120:6'},
   audioToggleKey:{others:['neuralToggleKey','diagnosticOverlayKey','engineToggleKey','pupilShiftToggleKey','depthBoostToggleKey','farDepthToggleKey','colorModeKey'],used:p => Boolean(p.binauralAudio),name:'3D audio',fallback:'117:6'}
 };
-// 3D audio's key is a key of its own for every other in-flight key too, and so is the frame generation key.
+// 3D audio's key is a key of its own for every other in-flight key too, and so are the frame generation key and Head smoothing's.
 Object.keys(HOTKEYS).filter(k => k !== 'audioToggleKey').forEach(k => HOTKEYS[k].others.push('audioToggleKey'));
 Object.keys(HOTKEYS).filter(k => k !== 'frameGenModeKey').forEach(k => HOTKEYS[k].others.push('frameGenModeKey'));
+Object.keys(HOTKEYS).filter(k => k !== 'headSmoothingToggleKey').forEach(k => HOTKEYS[k].others.push('headSmoothingToggleKey'));
 /** Ctrl+Alt+F8 to F12 and Ctrl+Alt+Page Up/Down, with or without Shift, belong to the engine optimizations module itself. */
 const engineReserved = ([vk,mods]) => (mods & 3) === 3 && ((vk >= 0x77 && vk <= 0x7B) || vk === 33 || vk === 34);
 const isDcsDefault = k => Boolean(k && k[0] && state?.dcsDefaultKeys?.includes(keyCode(k)));
@@ -341,6 +343,14 @@ function buildFields() {
   field('pupilShift', 'toggle', null, p => !noEyes(p));
   field('pupilShiftEyeRadiusMm', 'number', [5,15,.5], pupil, 'mm');
   field('pupilShiftVirtualImageM', 'number', [.5,5,.1], pupil, 'm');
+  // Head smoothing (native/head_smoothing): the ranges are the layer's own (HeadSmoothingLayer). Its switches are in the catalogue.
+  const smoothing = p => p.headSmoothing, smoothsPosition = p => p.headSmoothing && p.headSmoothingPosition;
+  field('headSmoothingStrength', 'number', [25,300,5], smoothing, '%');
+  field('headSmoothingRotationCutoff', 'number', [.05,20,.05], smoothing, 'Hz');
+  field('headSmoothingRotationBeta', 'number', [0,50,.1], smoothing);
+  field('headSmoothingPositionCutoff', 'number', [.05,20,.05], smoothsPosition, 'Hz');
+  field('headSmoothingPositionBeta', 'number', [0,200,1], smoothsPosition);
+  field('headSmoothingSpeedCutoff', 'number', [.1,20,.1], smoothing, 'Hz');
   const stability = p => p.peripheryStability;
   field('peripheryStability', 'toggle');
   field('peripheryStabilityStrength', 'number', [0,1,.05], stability, 'ratio');
@@ -452,6 +462,7 @@ function buildFields() {
   field('depthBoostToggleKey', 'hotkey', null, HOTKEYS.depthBoostToggleKey.used, '', vrKey);
   field('farDepthToggleKey', 'hotkey', null, HOTKEYS.farDepthToggleKey.used, '', vrKey);
   field('colorModeKey', 'hotkey', null, HOTKEYS.colorModeKey.used, '', vrKey);
+  field('headSmoothingToggleKey', 'hotkey', null, HOTKEYS.headSmoothingToggleKey.used, '', vrKey);
   field('audioToggleKey', 'hotkey', null, HOTKEYS.audioToggleKey.used);
   // VR add-ons, a page of its own: other programs' OpenXR layers (OtherLayers.AddOns), one line each, with Off for DCS
   // where its manifest allows it (VrProfile.LayersOffForDcs). On every route: Optimizations only uses the same switches.
@@ -520,6 +531,7 @@ function buildFields() {
   because(at('eyeDistanceMm'),['Set Eye distance to Set here first.','eyeDistance']);
   because(at('pupilShift','depthBoost'),NO_EYES);
   because(f => f.condition === pupil,on('pupilShift'));
+  because(f => f.condition === smoothing || f.condition === smoothsPosition,p => on(smoothing(p) ? 'headSmoothingPosition' : 'headSmoothing'));
   because(f => f.condition === stability,on('peripheryStability'));
   because(f => [depth,realistic,enhanced].includes(f.condition),on('depthBoost'));
   because(at('farDepthPreset'),on('farDepth'));
@@ -537,7 +549,7 @@ function buildFields() {
   because(f => f.condition === spaceOn,p => on(audioOn(p) ? 'cockpitSpace' : 'binauralAudio'));
   because(f => f.condition === audioOn,on('binauralAudio'));
   because(f => f.condition === panelOn,p => p.desktop ? NEEDS_VR : on('headsetPanel'));
-  const keyOf = {frameGenModeKey:'frameGen',diagnosticOverlayKey:'headsetPanel',engineToggleKey:'engineOptimizations',neuralToggleKey:'neuralRendering',pupilShiftToggleKey:'pupilShift',farDepthToggleKey:'farDepth',depthBoostToggleKey:'depthBoost',audioToggleKey:'binauralAudio'};
+  const keyOf = {frameGenModeKey:'frameGen',diagnosticOverlayKey:'headsetPanel',engineToggleKey:'engineOptimizations',neuralToggleKey:'neuralRendering',pupilShiftToggleKey:'pupilShift',farDepthToggleKey:'farDepth',depthBoostToggleKey:'depthBoost',headSmoothingToggleKey:'headSmoothing',audioToggleKey:'binauralAudio'};
   because(f => f.type === 'hotkey',p => p.desktop ? NEEDS_VR : null);
   Object.entries(keyOf).forEach(([key,path]) => { const f = fields.find(x => x.path === key); const off = [`Works while ${nameOf(path)} is on.`,path], group = UI.groupOf[path].group;
     f.why = p => p[path] === true && groupNeed(group, p) || off; });  // on, but it cannot run on this route: what it needs
