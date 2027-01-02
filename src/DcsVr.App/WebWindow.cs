@@ -18,7 +18,7 @@ internal sealed class WebWindow : Window
     private WebBridge? _bridge;
     public WebWindow()
     {
-        Title = "DCS Control"; Width = 1320; Height = 920; MinWidth = MinimumWidth; MinHeight = MinimumHeight;
+        Title = Fork.DisplayName; Width = 1320; Height = 920; MinWidth = MinimumWidth; MinHeight = MinimumHeight;
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/app-icon.ico", UriKind.Absolute));
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 40); Height = Math.Min(Height, SystemParameters.WorkArea.Height - 40);

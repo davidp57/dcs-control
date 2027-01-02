@@ -79,6 +79,7 @@ window.runWebSmoke = async function(userGuide) {
     'engineStateFilter','engineEmptyItemSkip','engineComputeCull','engineFastShaderPaths','engineBillboardSpread','engineBillboardPack','engineTreeCull','engineAsubGpuGrid','engineBeeps','engineShadowCache','engineWaterSkip','engineIdleEffectSkip','engineCpuOptInflate','engineCpuOptTerrain','engineCpuOptGroundRoutes','engineCpuOptLowPowerPacer','engineCpuOptSoundCull','engineShaderCachePrewarm','engineShaderCompileWorkers','engineTimerRefreshUs','engineDevMode','engineDevPayloadPath','engineDevIniPath','engineDiagnosticHooks',
     'dcs','options','keepDcsLauncher',
     'eyeDistance','eyeDistanceMm','pupilShift','pupilShiftEyeRadiusMm','pupilShiftVirtualImageM','peripheryStability','peripheryStabilityStrength','farDepth','farDepthPreset',
+    'headSmoothing','headSmoothingStrength','headSmoothingRotationCutoff','headSmoothingRotationBeta','headSmoothingPosition','headSmoothingPositionCutoff','headSmoothingPositionBeta','headSmoothingSpeedCutoff','headSmoothingToggleKey',
     'depthBoost','ownAircraftTrueDepth','depthBoostMode','depthBoostRealisticMax','depthBoostFarStartM','depthBoostFarFullM','depthBoostMax','depthBoostNearM','depthBoostMinAglM',
     'colorMode','colorGradingOff','panelGamut','colorFixExposureEv','colorFixNightEv','colorFixSaturation','colorFixWarmth','colorFixAdaptBright','colorFixAdaptDark','colorEnhancedExposureEv',
     'colorEnhancedNightEv','colorEnhancedSaturation','colorEnhancedWarmth','colorEnhancedAdaptBright','colorEnhancedAdaptDark','nightVision','nightVisionStrength',
@@ -89,7 +90,7 @@ window.runWebSmoke = async function(userGuide) {
     'headsetPanel','diagnosticOverlayAtStart','headsetPanelPosition','diagnosticVram','diagnosticOverlayKey','frameGenModeKey','engineToggleKey','neuralToggleKey','pupilShiftToggleKey','farDepthToggleKey',
     'depthBoostToggleKey','colorModeKey','audioToggleKey','keepVectorXrHeadRotation','runtimeManifestPath'];
   // Every group with an Advanced fold (details.advanced, "more-" and the group).
-  const ADVANCED_FOLDS = ['engine','boost','helpers','quad','framegen','fgimage','limit','dlss','dlss5','color','night','gvision','dof','depthboost','pupil','audio','dcs'].map(g => 'more-'+g);
+  const ADVANCED_FOLDS = ['engine','boost','helpers','quad','framegen','fgimage','limit','dlss','dlss5','color','night','gvision','dof','depthboost','pupil','smoothing','audio','dcs'].map(g => 'more-'+g);
   /** The names an Advanced line lists. */
   const foldText = path => $('setting-'+path).closest('details').querySelector(':scope > summary > small').textContent;
   /** Whether that line names exactly the settings of the fold that show. */
@@ -370,7 +371,7 @@ window.runWebSmoke = async function(userGuide) {
     { const led = {overview:'home',foveation:'quad',visual:'color',osd:'keys',perception:'far',diagnostics:'help',checks:'help',support:'help',recovery:'help',stock:'help',guide:'help',updates:'help'}, wrong = Object.keys(led).filter(id => { ui.navigate('home'); ui.navigate(id); return page !== led[id]; });
       check('Earlier page names still lead to their place'+(wrong.length ? ' ('+wrong.join(', ')+')' : ''),!wrong.length); }
     ui.navigate('home'); document.dispatchEvent(new KeyboardEvent('keydown',{key:'0',code:'Digit0',ctrlKey:true,bubbles:true,cancelable:true}));
-    check('Ctrl and a number open the first ten pages in order, and their buttons say so',page === 'presets' && ui.UI.sections.slice(0,10).every((x,i) => { const n = (i+1) % 10; document.dispatchEvent(new KeyboardEvent('keydown',{key:String(n),code:'Digit'+n,ctrlKey:true,bubbles:true,cancelable:true})); return !$('page-'+x.id).hidden && $('nav-'+x.id).title === x.name+' (Ctrl '+n+')'; }));
+    check('Ctrl and a number open the first ten pages in order, and their buttons say so',page === 'flight' && ui.UI.sections.slice(0,10).every((x,i) => { const n = (i+1) % 10; document.dispatchEvent(new KeyboardEvent('keydown',{key:String(n),code:'Digit'+n,ctrlKey:true,bubbles:true,cancelable:true})); return !$('page-'+x.id).hidden && $('nav-'+x.id).title === x.name+' (Ctrl '+n+')'; }));
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'C',code:'KeyC',ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true}));
     check('Ctrl+Shift+C opens Checks',page === 'help' && $('checksBlock').getClientRects().length > 0);
     check('The frame generation tab is called Frame generation',$('tab-framegen').textContent === 'Frame generation' && (ui.navigate('framegen'), $('pageTitle').textContent === 'Picture'));
@@ -799,6 +800,13 @@ window.runWebSmoke = async function(userGuide) {
       check('The engine optimizations switch is a capture field, Alt+Shift+F11 by default',ui.fields.find(f => f.path === 'engineToggleKey').type === 'hotkey' && ui.profile.engineToggleKey === '122:6' && k.textContent === 'Alt+Shift+F11');
       k.click(); press(120,'ca'); check('The module test keys (Ctrl+Alt+F9 to F12) are refused for the switch',k.classList.contains('capturing') && $('keynote-engineToggleKey').textContent.includes('reserved by Engine Optimizations') && ui.profile.engineToggleKey === '122:6');
       press(27); edit('engineOptimizations',was); }
+    { ui.navigate('head'); const own = ['headSmoothingStrength','headSmoothingRotationCutoff','headSmoothingPosition','headSmoothingPositionCutoff'].map(path => ui.fields.find(f => f.path === path)), off = own.map(f => f.input.disabled);
+      check('View and head has Head smoothing, off, its settings greyed out with the reason and its key beside them',page === 'smoothing' && $('pageTitle').textContent === 'View and head' && !ui.profile.headSmoothing && off.every(Boolean) && $('why-headSmoothingStrength').textContent.startsWith('Turn on Head smoothing first.') && $('info-smoothing').textContent.includes('Alt+Shift+F9'));
+      edit('headSmoothing',true); edit('headSmoothingPosition',false);
+      check('On, they open; without the position its own two stay closed',!own[0].input.disabled && !own[1].input.disabled && own[3].input.disabled && $('input-headSmoothingStrength').value === '100');
+      const k = $('input-headSmoothingToggleKey'), engine = ui.profile.engineOptimizations; edit('engineOptimizations',true); ui.navigate('keys'); k.click(); press(122,'as');
+      check('The Head smoothing key refuses a key another switch uses',k.classList.contains('capturing') && ui.profile.headSmoothingToggleKey === '120:6' && k.closest('#panel-keys') !== null); press(27);
+      edit('engineOptimizations',engine); edit('headSmoothingPosition',true); edit('headSmoothing',false); }
     { const was = {pupilShift:ui.profile.pupilShift, quadViews:ui.profile.quadViews, gaze:ui.profile.gaze, engine:ui.profile.engineOptimizations}; edit('engineOptimizations',true);
       edit('pupilShift',true); edit('quadViews','PimaxNative'); edit('gaze','EyeTracked'); ui.navigate('pupil'); const k = $('input-pupilShiftToggleKey');
       check('Pupil shift has its own tab, with its switch as a capture field (Ctrl+Shift+F10)',page === 'pupil' && !need('pupil') && ui.fields.find(f => f.path === 'pupilShiftToggleKey').type === 'hotkey' && ui.profile.pupilShiftToggleKey === '121:5' && k.textContent === 'Ctrl+Shift+F10');
@@ -881,7 +889,7 @@ window.runWebSmoke = async function(userGuide) {
       sw.click(); const flipped = Boolean(ui.profile.binauralAudio) === !audioWas && $('input-binauralAudio').checked === !audioWas && sw.checked === !audioWas;
       sw.click(); check('3D headphone audio\'s switch on Home changes the same setting as its page, both ways',flipped && Boolean(ui.profile.binauralAudio) === audioWas && $('input-binauralAudio').checked === audioWas); }
     { const rail = [...$('navigation').querySelectorAll('[id^=nav-]')].map(e => e.id.replace('nav-','')).join(' ');
-      check('The rail lists the pages in their order'+' ('+rail+')',rail === 'home performance picture vision depth sound controls live flight presets programs setup help' && $('nav-home').textContent.startsWith('Home')); }
+      check('The rail lists the pages in their order'+' ('+rail+')',rail === 'home performance picture vision depth head sound controls live flight presets programs setup help' && $('nav-home').textContent.startsWith('Home')); }
     { // Under the Image steps: what reaches the headset (round 8 review 4, 5), in known states.
       const out = () => $('homeOutput')?.textContent, saved = JSON.stringify(ui.profile), savedInventory = ui.state.inventory, savedRunning = ui.state.dcsRunning, savedApplied = ui.state.appliedDraft, savedRefresh = ui.state.headsetRefresh;
       const base = {...JSON.parse(saved), desktop:false, refreshFromHeadset:false, headsetRefreshHz:90, fpsLimit:'Custom', renderedFpsCap:45, frameGen:'Nvidia', frameGenFactor:2, frameGenAdaptiveCadence:false};

@@ -172,7 +172,7 @@ static class ReleaseTests
             Require(uninstall > 0 && refuse > uninstall && refuse < restoreRun && refuse < removal, "refused before anything is restored or removed");
             Require(setup.Contains("const bool restore = Checked(kRestore) || (remove && !IsWindowVisible(Item(kRestore)));") && setup.Contains("if (g_ui.options.uninstall) CheckChoices();\n    const bool remove = Checked(kDelete);"),
                 "the window's choices are brought in step, and deleting with nothing to restore still runs Back to stock");
-            Require(setup.Contains("DCS Control's OpenXR layer folder could not be removed: ") && setup.Contains("L\"\\\\DcsControl-\" + name"), "a layer folder Back to stock could not remove is named in the result");
+            Require(setup.Contains("DCS Control's OpenXR layer folder could not be removed: ") && setup.Contains("L\"\\\\DcsControlFork-\" + name"), "a layer folder Back to stock could not remove is named in the result");
             // Audit 2026-12-12: Back to stock can be complete with originals not put back (a renamed DCS folder, a damaged record,
             // an options.lua replaced whole). Their saved copies are never deleted with the settings, and the result page says so.
             Require(setup.Contains("for (const wchar_t* pattern : {L\"\\\\*.original\", L\"\\\\baseline.json.damaged-*\", L\"\\\\*.replaced\"})")

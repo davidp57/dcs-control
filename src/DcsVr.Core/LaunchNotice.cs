@@ -35,6 +35,7 @@ public sealed partial record LaunchNotice(bool Running, string Text, string Todo
             (p.UsesHeadTurnCompensation, "edges", "Fast head-turn compensation"),
             (p.UsesPupilShift, "pupil", "Pupil shift"),
             (p.UsesDepthBoost, "depth", "Depth boost"),
+            (p.UsesHeadSmoothing, "smoothing", "Head smoothing"),
             (p.UsesHeadsetPanel && (p.HeadsetPanel || p.DiagnosticOverlayAtStart), "panel", "the headset panel"),
         }.Where(x => x.On).Select(x => (x.Key, x.Name)).ToArray();
     }

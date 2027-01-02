@@ -22,6 +22,7 @@ The first time the app writes a path it backs up the original (or notes that the
 ./scripts/build-upstream.ps1 -Component cheeky
 ./scripts/build-ofxr-djules75.ps1
 ./scripts/build-quadviews.ps1
+./scripts/build-head-smoothing.ps1
 ./scripts/build-head-view.ps1
 ./scripts/build-dcsqvcull.ps1
 ./.tools/dotnet/dotnet.exe run --project tests/DcsVr.Tests -c Release

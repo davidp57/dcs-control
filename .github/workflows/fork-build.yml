@@ -30,6 +30,9 @@ jobs:
           - name: pupil-shift
             build: ./scripts/fetch-integrations.ps1; ./scripts/build-pupil-shift.ps1  # the OpenXR headers come with Cheeky
             output: artifacts/native/pupil-shift
+          - name: head-smoothing
+            build: ./scripts/fetch-integrations.ps1; ./scripts/build-head-smoothing.ps1
+            output: artifacts/native/head-smoothing
           - name: cheeky
             build: ./scripts/fetch-integrations.ps1; ./scripts/build-upstream.ps1 -Component cheeky
             output: artifacts/native/cheeky/bin/Release

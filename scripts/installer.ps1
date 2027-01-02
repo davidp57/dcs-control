@@ -1,6 +1,6 @@
 param(
     [ValidateSet('Install','Uninstall','Verify')][string]$Action = 'Install',
-    [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Programs/DcsControl'),
+    [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Programs/DcsControlFork'),
     [switch]$NoShortcut,
     [switch]$InstallPrerequisites,
     # The setup (DcsControl-<version>-Setup.exe) also puts DCS Control on the desktop, or with -NoDesktopShortcut removes
@@ -14,7 +14,7 @@ param(
     # Where the shortcuts and the Apps & features entry go; the release tests point them at scratch folders and a scratch key.
     [string]$StartMenuFolder = [Environment]::GetFolderPath('Programs'),
     [string]$DesktopFolder = [Environment]::GetFolderPath('Desktop'),
-    [string]$UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DcsControl'
+    [string]$UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DcsControlFork'
 )
 $ErrorActionPreference = 'Stop'
 # Started below PowerShell 7 (its window, or an app opened from it), Windows PowerShell finds that one's modules first and
@@ -131,7 +131,7 @@ if ($Action -eq 'Uninstall' -and ([IO.Path]::GetFullPath($filesRoot).TrimEnd('\'
     Get-ChildItem -LiteralPath $filesRoot -File | Copy-Item -Destination $temporaryCli
     $cliRoot = $temporaryCli
 }
-$realUninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DcsControl'
+$realUninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DcsControlFork'
 $applicationRoots = @($installRoot)
 try {
     $cliArguments = @($command, '--source', $payloadRoot, '--destination', $installRoot)
@@ -161,21 +161,18 @@ if ($Action -eq 'Uninstall') {
     # The signed setups kept for Go back (state\setups, 90-180 MB) go with the installation; the rest of the state stays.
     # Only for the pilot's own installation (the standard folder, or the one the real Apps entry names): a test
     # installation in a scratch folder or with a scratch Apps key leaves the pilot's state alone. Also with -NoShortcut.
-    $standard = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Programs/DcsControl')).TrimEnd('\','/')
+    $standard = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Programs/DcsControlFork')).TrimEnd('\','/')
     $registered = if ($UninstallKey -eq $realUninstallKey -and (Test-Path -LiteralPath $UninstallKey)) { (Get-ItemProperty -LiteralPath $UninstallKey -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation }
     $ownInstall = $UninstallKey -eq $realUninstallKey -and ($installRoot -eq $standard -or ($registered -and $applicationRoots -contains [IO.Path]::GetFullPath($registered).TrimEnd('\','/')))
-    # The state folder the app uses (ControlService.StateRootIn): the pre-rename DcsVrControl one while DcsControl is absent
-    # or holds nothing but the engine module's resolve folder.
-    $currentState = Join-Path $env:LOCALAPPDATA 'DcsControl'; $legacyState = Join-Path $env:LOCALAPPDATA 'DcsVrControl'
-    $holdsState = @(Get-ChildItem -LiteralPath $currentState -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'resolve' }).Count -gt 0
-    $stateRoot = if (-not $holdsState -and (Test-Path -LiteralPath $legacyState)) { $legacyState } else { $currentState }
+    # The state folder the app uses (ControlService.StateRootIn), never the official version's.
+    $stateRoot = Join-Path $env:LOCALAPPDATA 'DcsControlFork'
     $setups = Join-Path $stateRoot 'setups'
     if ($ownInstall -and (Test-Path -LiteralPath $setups)) { Remove-Item -LiteralPath $setups -Recurse -Force -ErrorAction SilentlyContinue }
 }
 if ($NoShortcut -or $Action -eq 'Verify') { exit 0 }
 $appPath = Join-Path $installRoot 'DcsControl.exe'
-$shortcutPath = Join-Path $StartMenuFolder 'DCS Control.lnk'
-$desktopPath = Join-Path $DesktopFolder 'DCS Control.lnk'
+$shortcutPath = Join-Path $StartMenuFolder 'DCS Control (fork).lnk'
+$desktopPath = Join-Path $DesktopFolder 'DCS Control (fork).lnk'
 # Shortcuts go through Explorer's link object (IShellLinkW). WScript.Shell writes in the PC's ANSI code page: a folder with
 # other letters is refused, or written with similar ones, and the shortcut then points nowhere.
 function Get-ShellLink([string]$Path) {
@@ -221,9 +218,9 @@ if ($Action -eq 'Install') {
     $bytes = [long](($manifest.files | Measure-Object -Property bytes -Sum).Sum)
     New-Item -Path $UninstallKey -Force | Out-Null
     $entry = [ordered]@{
-        DisplayName = 'DCS Control'; DisplayVersion = [string]$manifest.version; Publisher = 'NIGos'; InstallLocation = $installRoot
+        DisplayName = 'DCS Control (fork)'; DisplayVersion = [string]$manifest.version; Publisher = 'Modified version of DCS Control'; InstallLocation = $installRoot
         DisplayIcon = $appPath + ',0'; UninstallString = '"' + (Join-Path $env:SystemRoot 'System32\cmd.exe') + '" /c ""' + (Join-Path $installRoot 'files\Uninstall.cmd') + '""'
-        URLInfoAbout = 'https://github.com/NIGos/dcs-control'; HelpLink = 'https://github.com/NIGos/dcs-control/issues'
+        URLInfoAbout = 'https://github.com/davidp57/dcs-control'; HelpLink = 'https://github.com/davidp57/dcs-control/issues'
     }
     foreach ($name in $entry.Keys) { New-ItemProperty -Path $UninstallKey -Name $name -Value $entry[$name] -PropertyType String -Force | Out-Null }
     foreach ($name in 'NoModify','NoRepair') { New-ItemProperty -Path $UninstallKey -Name $name -Value 1 -PropertyType DWord -Force | Out-Null }
@@ -237,23 +234,6 @@ if ($Action -eq 'Install') {
         if ((Get-ShortcutTarget $path) -eq $appPath) { Invoke-ForShortcut $path 'removed' { Remove-Item -LiteralPath $path } }
     }
     Write-Output "Installed DCS Control in $installRoot. No game or VR driver settings changed."
-    # DCS Control was called DCS VR Control before 0.5.0: its default install and Start menu entry are replaced by this
-    # one when this one goes to the default folder. Only that app's own files go (its uninstaller checks each one); your
-    # DCS backups and profiles are kept.
-    $earlierRoot = Join-Path $env:LOCALAPPDATA 'Programs/DcsVrControl'
-    $earlierRemoved = $false
-    $defaultRoot = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Programs/DcsControl')).TrimEnd('\','/')
-    if ($installRoot -eq $defaultRoot -and (Test-Path -LiteralPath (Join-Path $earlierRoot 'installation.json'))) {
-        & (Join-Path $filesRoot 'DcsVr.Cli.exe') app-uninstall --destination $earlierRoot
-        $earlierRemoved = $LASTEXITCODE -eq 0
-        if ($earlierRemoved) { Write-Output "Removed the earlier DCS VR Control installation from $earlierRoot." } else { Write-Output "The earlier DCS VR Control installation in $earlierRoot was left in place; remove it from there if you no longer need it." }
-    }
-    # Its Start menu entry goes only with it: when that install was removed, or when the entry points nowhere.
-    $earlierShortcut = Join-Path $StartMenuFolder 'DCS VR Control.lnk'
-    if (Test-Path -LiteralPath $earlierShortcut) {
-        $earlierTarget = Get-ShortcutTarget $earlierShortcut
-        if ($earlierRemoved -or -not $earlierTarget -or -not (Test-Path -LiteralPath $earlierTarget)) { Remove-Item -LiteralPath $earlierShortcut -ErrorAction SilentlyContinue }
-    }
 } else {
     # Only shortcuts and an Apps & features entry that belong to this installation.
     $applicationPaths = @($applicationRoots | ForEach-Object { Join-Path $_ 'DcsControl.exe' })

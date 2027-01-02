@@ -7,6 +7,8 @@ Every document in the repository, grouped by who reads it. One line each. The pr
 
 - [USER_GUIDE.md](USER_GUIDE.md): every page of the app in order, what each feature costs, the in-flight keys, and what
   to do when something goes wrong. Start here.
+- [FORK.md](FORK.md): this modified version next to the official DCS Control: what is separate, what is shared, and how to
+  change from one to the other.
 - [SETUP.md](SETUP.md): installing, the guided setup, prerequisites and the headset routes.
 - [HEADSETS.md](HEADSETS.md): every headset in one table: how it connects, what works with it, and what its software offers.
 - [FIRST_FLIGHT.md](FIRST_FLIGHT.md): a careful first-test checklist for a new PC or headset.
@@ -19,6 +21,7 @@ Every document in the repository, grouped by who reads it. One line each. The pr
 - [PERCEPTION.md](PERCEPTION.md): the perception features (eye-focus blur, G vision, depth boost…) and the gaze and
   saccade helpers they share.
 - [PUPIL_SHIFT.md](PUPIL_SHIFT.md): the pupil shift OpenXR layer: rendering each eye from where the pupil is.
+- [HEAD_SMOOTHING.md](HEAD_SMOOTHING.md): the head smoothing OpenXR layer: a head without its small tremor.
 - [HEAD_VIEW.md](HEAD_VIEW.md): the head view OpenXR layer: pivot and snap views, the view further than the head.
 - [FIXATION_DEPTH.md](FIXATION_DEPTH.md): how the depth of the point the pilot looks at is measured and filtered.
 - [FAR_DEPTH.md](FAR_DEPTH.md): far depth, the disparity warp that separates distant objects from the terrain.
