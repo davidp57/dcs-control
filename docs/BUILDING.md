@@ -32,6 +32,8 @@ The first time the app writes a path it backs up the original (or notes that the
 
 The CPU optimizations use the Rust MSVC toolchain (`x86_64-pc-windows-msvc`). The release build invokes `scripts/build-dcs-cpu-opt.ps1`, which builds and tests the pinned Cargo dependencies. Set `DCSC_CPU_OPT_DCS` to a local DCS installation to include binary compatibility and real archive tests.
 
+Quad Views is built with the v145 toolset (Visual Studio 2026). With Visual Studio 2022, set `DCSC_PLATFORM_TOOLSET=v143`, and `_CL_=/wd4127` for the pupil shift and BinauralCore builds: that compiler warns about constant conditions in their tests.
+
 Build scripts pin upstream revisions. Tests use isolated DCS fixtures and never start DCS. Python scripts run with the Python launcher (`py -3 scripts/<name>.py`; `scripts/python.ps1` is the resolver for PowerShell scripts): on a PC without Python on PATH, plain `python` is only the Microsoft Store stub.
 
 `py -3 scripts/package-sources.py` builds the corresponding-source ZIP: the tracked files of this repository and the upstream trees in `external\` with our changes. It stops when the working tree has uncommitted changes or untracked files (`--allow-dirty` packs anyway, `--include-untracked` adds the untracked files), and when Quad Views, OFXR or Cheeky in `external\` were not built from the scripts and layer sources checked out (`scripts/assert-components-current.ps1`): `external\` holds whatever was built last, on any branch.

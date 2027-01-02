@@ -105,10 +105,14 @@ public static class Fork
         var answer = Path.Combine(stateRoot, ImportAnswer);
         if (File.Exists(answer) ? !File.ReadAllText(answer).StartsWith(Retry, StringComparison.Ordinal)
             : new[] { "draft.json", "settings.json" }.Any(name => File.Exists(Path.Combine(stateRoot, name)))
-                || Directory.Exists(Path.Combine(stateRoot, "presets")) || Directory.Exists(Path.Combine(stateRoot, "originals"))) return null;
+                || Directory.Exists(Path.Combine(stateRoot, "presets")) || HoldsOriginals(Path.Combine(stateRoot, "originals"))) return null;
         var state = OfficialState(localAppData);
         return File.Exists(Path.Combine(state, "draft.json")) || Directory.Exists(Path.Combine(state, "presets")) ? state : null;
     }
+
+    /// <summary>Whether a record of originals was ever written there. Looking at it, as the command line does, only leaves its lock.</summary>
+    private static bool HoldsOriginals(string folder) =>
+        Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any(e => !Path.GetFileName(e).Equals("originals.lock", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Writes down that the pilot does not want the copy, so the question comes once.</summary>
     public static void DeclineSettings(string stateRoot) => AtomicFile.WriteText(Path.Combine(stateRoot, ImportAnswer), "Not copied.\n");

@@ -586,7 +586,7 @@ When your eyes turn, your pupils move by a few millimeters. Pupil shift lets the
 
 ### Head smoothing
 
-Off by default. Your head is never quite still: your heart and your neck give it a small shake, and what DCS fixes to your head, above all the helmet symbols, shakes with it. Head smoothing takes that shake out. The world stays in its place. It is under **View and head**.
+Off by default. Your head is never quite still: your heart and your neck give it a small shake, and what DCS fixes to your head, above all the helmet symbols, shakes with it. Head smoothing takes that shake out. The world stays in its place. Turn it on from Home; its settings are under **View and head**.
 
 - **Head smoothing strength**: 100 is a good start. Higher is steadier, with more lag in slow turns. It changes while you fly.
 - **Advanced** has the two filters, for turning and for moving the head. **Cutoff**: lower is steadier. **Response**: higher follows a fast move sooner.

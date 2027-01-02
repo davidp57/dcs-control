@@ -60,13 +60,15 @@ static class ForkTests
             var before = Tree(official);
             // The engine module's folder, written in flight, is no sign of an earlier start.
             Directory.CreateDirectory(Path.Combine(state, "resolve"));
+            // Nor is the lock a look at the record of originals leaves, as the command line takes before the app's first start.
+            AtomicFile.WriteText(Path.Combine(state, "originals", "originals.lock"), "");
             Require(Fork.SettingsToOffer(state, local) == official);
             Fork.ImportSettings(official, state);
             Require(Tree(official).SequenceEqual(before), "the official files are as they were");
             Require(JsonData.Serialize(new DraftStore(state).Load()!.Profile) == JsonData.Serialize(new DraftStore(official).Load()!.Profile), "the draft loads, the same");
             var presets = new PresetStore(state);
             Require(presets.List().SequenceEqual(["Night"]) && presets.Active == "Night" && JsonData.Deserialize<VrProfile>(File.ReadAllText(presets.PathOf("Night"))).Name == "Night", "the preset is there and active");
-            Require(!Directory.Exists(Path.Combine(state, "originals")) && !File.Exists(Path.Combine(state, "app.log")), "the record of originals is never copied");
+            Require(Directory.GetFileSystemEntries(Path.Combine(state, "originals")).Length == 1 && !File.Exists(Path.Combine(state, "app.log")), "the record of originals is never copied");
             Require(Fork.SettingsToOffer(state, local) is null, "asked once");
             var other = Path.Combine(local, "declined"); Fork.DeclineSettings(other); Require(Fork.SettingsToOffer(other, local) is null, "no is remembered");
         });

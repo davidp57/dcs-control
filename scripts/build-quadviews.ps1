@@ -85,7 +85,9 @@ $trimProps = Join-Path $workspaceRoot 'artifacts/native/quadviews-trimfile.props
 New-Item -ItemType Directory -Path (Split-Path -Parent $trimProps) -Force | Out-Null
 $trimText = "<Project><ItemDefinitionGroup><ClCompile><AdditionalOptions>%(AdditionalOptions) &quot;/d1trimfile:$([Security.SecurityElement]::Escape($repoRoot))&quot; /Brepro</AdditionalOptions></ClCompile><Link><AdditionalOptions>%(AdditionalOptions) /PDBALTPATH:%25_PDB%25 /Brepro</AdditionalOptions><LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration></Link></ItemDefinitionGroup></Project>"
 if (-not (Test-Path -LiteralPath $trimProps) -or [IO.File]::ReadAllText($trimProps) -ne $trimText) { [IO.File]::WriteAllText($trimProps, $trimText) }
-$msbuildArguments = @("$quadRoot/openxr-api-layer/openxr-api-layer.vcxproj", '/t:Build', '/p:Configuration=Release', '/p:Platform=x64', '/p:PlatformToolset=v145',
+# The MSVC toolset: v145 (Visual Studio 2026). DCSC_PLATFORM_TOOLSET names another one, v143 on a PC with Visual Studio 2022.
+$quadToolset = if ($env:DCSC_PLATFORM_TOOLSET) { $env:DCSC_PLATFORM_TOOLSET } else { 'v145' }
+$msbuildArguments = @("$quadRoot/openxr-api-layer/openxr-api-layer.vcxproj", '/t:Build', '/p:Configuration=Release', '/p:Platform=x64', "/p:PlatformToolset=$quadToolset",
     '/p:SolutionName=XR_APILAYER_MBUCCHIA_quad_views_foveated', "/p:SolutionDir=$solutionDir", "/p:ForceImportBeforeCppTargets=$trimProps")
 # The DLL is built again only when something it is made from changed; then the build is a full one. A record in obj
 # names what the last successful build was made from (this checkout's folder, DCS Control's sources, the props

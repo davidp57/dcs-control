@@ -38,6 +38,14 @@ function headKeyNote(path) {
   if ((view?.hold || path === 'headPivotHold') && (c.press ?? 'Normal') === 'Normal' && others.some(x => PRESS_NAMES[x.press])) return `Another function has a long or double press of the same buttons, so ${view ? 'this view shows' : 'this works'} only for an instant. Give it buttons of its own.`;
   return '';
 }
+/** Their lines on Home: how they are set, and a key that is missing. */
+function headViewSummary(id, p) {
+  const unset = path => !combinations.some(c => c.key === path), views = snapViewsOf(p), on = groupOn(id, p);
+  if (id === 'pivot') return !on ? UI.groups.pivot.line : `Sideways ×${num(p.pivotYawMultiplier)}, up and down ×${num(p.pivotPitchMultiplier)}${p.pivotAtStart ? ' · on when DCS starts' : unset('headPivot') && unset('headPivotHold') ? ' · no key yet' : ''}`;
+  if (!views.length) return 'Add a view first. Its key then shows it.';
+  const without = views.filter(v => unset('headSnapView'+v.slot)).length;
+  return !on ? UI.groups.snapviews.line : `${views.length} view${views.length === 1 ? '' : 's'}${without ? ` · ${without} without a key` : ''}`;
+}
 const keyOwner = path => isHeadKey(path) ? headKeyName(path) : HOTKEYS[path].name;
 
 const keyRow = path => `<div class="hotkey-row"><div class="hotkey-line"><data class="hotkey-value" id="headkey-${path}" role="group"></data><button type="button" class="button secondary hotkey-combo" id="headbind-${path}" data-head-key="${path}" title="Assign keys, joystick buttons or both">Bind</button></div><span class="hotkey-note warn" id="headnote-${path}" role="status"></span></div>`;
