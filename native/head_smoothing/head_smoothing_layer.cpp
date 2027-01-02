@@ -31,6 +31,7 @@
 #include <openxr/openxr_loader_negotiation.h>
 
 #include "../pupil_shift/dcsvr_keys.h"
+#include "../pupil_shift/dcsvr_flight_press.h"
 #include "../pupil_shift/settings_io.hpp"
 #include "head_filter.hpp"
 #include "settings.hpp"
@@ -219,6 +220,9 @@ void stop_worker() {
     log_queue.try_write(log_file, std::chrono::milliseconds(100));
 }
 
+// The key's presses by a combination of the app's reader, beside the keyboard.
+dcsvr_flight_keys::Press handed_press;
+
 // Each xrLocateViews: the settings the worker read, the next check, the key.
 void poll_locked() {
     {
@@ -236,18 +240,22 @@ void poll_locked() {
         worker.wake();
     }
     // The key only while the feature is on in the settings, as pupil shift's; the press itself counts, at most once in 300 ms.
+    const bool handed = handed_press.Take(key.vk != 0 && settings.enabled, dcsvr_flight_keys::kSmoothing);
     if (key.vk == 0 || !settings.enabled) { key_down = false; return; }
     const bool held = dcsvr_keys::KeyDown(key.vk);
     const ULONGLONG ms = GetTickCount64();
-    if (held && !key_down && ms - key_at >= 300 && dcsvr_keys::Match(dcsvr_keys::ReadModifiers(dcsvr_keys::KeyDown), key.modifiers) &&
-        dcsvr_keys::ForDcs(key.modifiers, dcsvr_keys::DcsInFront)) {
+    const bool pressed = held && !key_down && dcsvr_keys::Match(dcsvr_keys::ReadModifiers(dcsvr_keys::KeyDown), key.modifiers) &&
+        dcsvr_keys::ForDcs(key.modifiers, dcsvr_keys::DcsInFront);
+    if ((pressed || handed) && ms - key_at >= 300) {
         key_at = ms;
         const bool was = smoothing_on();
         key_off = !key_off;
         switched_locked(was);
         log("key: smoothing %s", key_off ? "OFF" : "ON");
         beep(key_off ? 500 : 1000);
+        handed_press.Switched(key_off ? dcsvr_flight_keys::kOff : dcsvr_flight_keys::kOn);
     }
+    handed_press.Tell(key_off ? dcsvr_flight_keys::kOff : dcsvr_flight_keys::kOn);
     key_down = held;
 }
 
