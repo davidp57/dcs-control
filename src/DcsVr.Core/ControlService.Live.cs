@@ -79,7 +79,10 @@ public sealed partial class ControlService
         // profile.json alone, which keeps the launched values, so a setting written live earlier is not "waiting" when
         // another change in its file waits, and one held back is "waiting" even when the draft is profile.json again).
         var effectLaunch = inFlight.ForLaunch();
-        var available = LiveSettings.AvailableFields(applied.Profile, journal, inventory.DcsSettings).Except(combined).ToHashSet(StringComparer.Ordinal);
+        var plannedHeadView = journal.Entries.Any(e => Path.GetFileName(e.Path).Equals(HeadViewLayer.IniName, StringComparison.OrdinalIgnoreCase));
+        var available = LiveSettings.AvailableFields(applied.Profile, journal, inventory.DcsSettings).Except(combined)
+            // The tags go by one change alone. Together the two switches of the head view and its list can do more: the plan of its file decides.
+            .Union(plannedHeadView ? LiveSettings.Fields.Where(f => f.Kind == LiveSettings.Kind.HeadView).Select(f => f.Name) : []).ToHashSet(StringComparer.Ordinal);
         var edges = (available.Contains("headTurnCompensation") ? launchDraft : effectLaunch).UsesHeadTurnCompensation;
         // The frame generation Fine-tune options run while the engine module does not run Canopy frame and aircraft trails
         // (VrProfile.UsesFrameGenFineTune). The module runs the draft's choice once DcsQvCull.ini is written live (it comes

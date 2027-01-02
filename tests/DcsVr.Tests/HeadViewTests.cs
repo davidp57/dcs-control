@@ -173,6 +173,16 @@ static class HeadViewTests
             Require(f.Service.InFlight(f.Service.ReadAppliedProfile()!) is { Pivot: false } now && now.SnapViewList.SequenceEqual(snapsOnly.SnapViewList), "in flight");
             // The last one off takes the layer out, which only a new start of DCS can.
             live = Live(snapsOnly with { SnapViews = false }); Require(live.Waiting.SequenceEqual(["snapViews"]) && live.Written.Count == 0 && File.ReadAllText(ini) == HeadViewLayer.Ini(snapsOnly), "both off: " + live.Message);
+            // The switches' tags say what one change alone does: Pivot off waits without a view to keep the layer, and without a
+            // view the other switch does nothing. The first view added in flight is there at once all the same.
+            string[] Switches() { var now = f.Service.ReadAppliedProfile()!; return [.. LiveSettings.AvailableFields(now.Profile, now.Journal, inventory.DcsSettings).Where(n => n is "pivot" or "snapViews")]; }
+            f.Service.SyncApplied(draft with { SnapViews = false }, inventory); Require(Switches().SequenceEqual(["snapViews"]), "Pivot with views kept: " + string.Join(", ", Switches()));
+            f.Service.SyncApplied(draft with { Pivot = false }, inventory); Require(Switches().SequenceEqual(["pivot"]), "views alone: " + string.Join(", ", Switches()));
+            var none = draft with { SnapViews = false, SnapViewList = [] };
+            f.Service.SyncApplied(none, inventory); Require(Switches().Length == 0, "Pivot without a view: " + string.Join(", ", Switches()));
+            live = Live(none with { SnapViews = true, SnapViewList = [new(1, Yaw: 30)] });
+            Require(live.Waiting.Count == 0 && live.Applied.Order(StringComparer.Ordinal).SequenceEqual(["snapViewList", "snapViews"]) && File.ReadAllText(ini).Contains("[SnapView1]", StringComparison.Ordinal), "the first view in flight: " + live.Message);
+            f.Service.SyncApplied(draft, inventory);
             // The logs the layer writes go with it, also the one of a second DCS start.
             foreach (var log in new[] { "HeadView.log", "HeadView.4321.log" }) File.WriteAllText(Path.Combine(folder, log), "written by the layer");
             Require(f.Service.RestoreOriginals().Complete && !Directory.Exists(folder), "Back to stock DCS left " + folder);

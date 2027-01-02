@@ -483,6 +483,7 @@ public static class LiveSettings
             Kind.Neural => f.Name switch { "neuralModel" => NeuralModelInstalled(journal), "neuralRendering" => neuralSwitch, _ => true },
             // With Soft focus edge on, Hide the focus edge also switches dcsvr_edge_match, which Quad Views reads at start.
             Kind.Quad => f.Name != "quadHideFocusEdge" || !launch.QuadEdgeMatch,
+            Kind.HeadView => f.Name != "snapViews" || launch.SnapViewList.Count > 0,
             _ => true
         // A live change of the head focus plans with the module as DCS started with it (ControlService.ApplyLive): it never waits for that.
         }).Select(f => f.Name).Where(name => name == "quadHeadFocus" || !Waits(name))];
@@ -495,14 +496,14 @@ public static class LiveSettings
 
     /// <summary>What DCS and the layers take from a profile only when DCS starts and a live switch can change: which parts are
     /// installed at all, the pupil shift layer's keys read once (<see cref="ConfigurationWriters.LayerInstanceKeys"/>, the
-    /// presets, the head pose), the CPU module, and DCS's own eye distance and speaker layout.</summary>
-    private readonly record struct StartState(bool Layer, bool Module, bool Presets, bool HeadPose, bool GazeOff, bool FixedFocus, bool LayerIpd, bool CpuModule, bool FewerSounds, bool Layout);
+    /// presets, the head pose), the CPU module, DCS's own eye distance and speaker layout, and the head view layer.</summary>
+    private readonly record struct StartState(bool Layer, bool Module, bool Presets, bool HeadPose, bool GazeOff, bool FixedFocus, bool LayerIpd, bool CpuModule, bool FewerSounds, bool Layout, bool HeadView);
     private static StartState AtStart(VrProfile launch, bool customIpd, bool layout)
     {
         var (gazeOff, fixedFocus) = ConfigurationWriters.LayerInstanceKeys(launch);
         return new(launch.UsesPerceptionLayer, launch.UsesEngineModule, launch.UsesDlssViewPresets, launch.UsesHeadPosePublish, gazeOff && !GazeFromQuadViews(launch), fixedFocus,
             launch.UsesLayerEyeDistance && (launch.EyeDistance == EyeDistanceSource.Manual || launch.EyeDistance == EyeDistanceSource.DcsCustom && customIpd),
-            launch.UsesCpuOpt, launch.UsesCpuOptSoundCull, launch.UsesBinauralAudio && layout);
+            launch.UsesCpuOpt, launch.UsesCpuOptSoundCull, launch.UsesBinauralAudio && layout, launch.UsesHeadView);
     }
     private static readonly Dictionary<string, System.Reflection.PropertyInfo> Properties = Fields.ToDictionary(f => f.Name, f => typeof(VrProfile).GetProperty(char.ToUpperInvariant(f.Name[0]) + f.Name[1..])!, StringComparer.Ordinal);
     /// <summary>The profile with this setting switched the other way: a switch, a preset that is off, or a color mode that is

@@ -229,7 +229,7 @@ static partial class SettingsMatrixTests
                 foreach (var (label, v) in new (string, string[])[] { ("empty", []), ("one", ["notepad"]), ("DCS", ["DCS"]), ("wildcard", ["*"]), ("blank", [" "]) })
                     variants.Add(($"{name}={label}", p => Set(p with { CpuBoost = true, FreeVram = true }, prop, v)));
             else if (type == typeof(IReadOnlyList<SnapView>))
-                foreach (var (label, v) in new (string, SnapView[])[] { ("empty", []), ("one", [new(1, "Left console", -65.5, -30, -5, 2.5, 10, .25, true)]), ("slot 0", [new(0)]), ("twice", [new(1), new(1)]), ("not a number", [new(1, Yaw: double.NaN)]) })
+                foreach (var (label, v) in new (string, SnapView[])[] { ("empty", []), ("one", [new(1, "Left console", -65.5, -30, -5, 2.5, 10, .25, true)]), ("slot 0", [new(0)]), ("twice", [new(1), new(1)]), ("out of range", [new(1, Yaw: 200)]) })
                     variants.Add(($"{name}={label}", p => p with { SnapViews = true, SnapViewList = v }));
             else throw new Exception($"The settings matrix does not vary {name} ({type.Name}): add it to SettingsMatrixTests.Variants");
         }

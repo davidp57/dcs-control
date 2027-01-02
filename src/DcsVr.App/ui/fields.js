@@ -483,6 +483,7 @@ function buildFields() {
   // The switches the catalogue describes completely (needs): an engine part needs no line here.
   for (const [path, o] of Object.entries(UI.settings)) if (o.needs) field(path, 'toggle', null, o.needs.length ? p => o.needs.every(k => p[k]) : null, '', o.shown === 'dev' ? p => devHidden(p) && !p[path] : null, null,
     o.needs.length ? p => { const missing = o.needs.find(k => !p[k]); return missing ? [`Turn on ${nameOf(missing)} first.`, missing] : null; } : null);
+  fields.find(f => f.path === 'snapViews').condition = p => snapViewsOf(p).length > 0;
   // The Color mode key beeps too, with Engine Optimizations off.
   { const f = fields.find(x => x.path === 'engineBeeps'), withEngine = f.condition; f.condition = p => withEngine(p) || Boolean(!p.desktop && parseKey(p.colorModeKey ?? HOTKEYS.colorModeKey.fallback)?.[0]); }
   placeFields();
@@ -537,7 +538,7 @@ function buildFields() {
   because(at('eyeDistanceMm'),['Set Eye distance to Set here first.','eyeDistance']);
   because(at('pupilShift','depthBoost'),NO_EYES);
   because(f => f.condition === pupil,on('pupilShift'));
-  because(f => f.condition === pivotOn,on('pivot'));
+  because(f => f.condition === pivotOn,on('pivot')); because(at('snapViews'),'Add a view below first.');
   because(f => f.condition === smoothing || f.condition === smoothsPosition,p => on(smoothing(p) ? 'headSmoothingPosition' : 'headSmoothing'));
   because(f => f.condition === stability,on('peripheryStability'));
   because(f => [depth,realistic,enhanced].includes(f.condition),on('depthBoost'));
