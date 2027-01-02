@@ -131,7 +131,7 @@ window.runWebSmoke = async function(userGuide) {
     for (const [key] of ui.FEATURES) { const box = $('featureCheck-'+rowOf(key)); if (box.checked !== Boolean(features[key])) { box.checked = Boolean(features[key]); box.dispatchEvent(new Event('change',{bubbles:true})); } }
   }
   try {
-    check('Real WebView2 bridge bootstrap with the features on Home',[...document.querySelectorAll('#featureList input[data-group]')].map(b => b.dataset.group).join() === 'engine,boost,quad,framegen,audio,dlss,color,far,depthboost,stability,rotation,dlss5' && !$('profilePreset'));
+    check('Real WebView2 bridge bootstrap with the features on Home',[...document.querySelectorAll('#featureList input[data-group]')].map(b => b.dataset.group).join() === 'engine,boost,quad,framegen,smoothing,audio,dlss,color,far,depthboost,stability,rotation,dlss5' && !$('profilePreset'));
     // Updates and What's new, against the host's fixtures (never the network): the settings record an earlier version,
     // so this version's notes open once at start; GitHub's fixture list offers the next patch version.
     { const until = async test => { for (let i = 0; i < 1500 && !test(); i++) await sleep(20); return test(); };
@@ -806,7 +806,11 @@ window.runWebSmoke = async function(userGuide) {
       check('On, they open; without the position its own two stay closed',!own[0].input.disabled && !own[1].input.disabled && own[3].input.disabled && $('input-headSmoothingStrength').value === '100');
       const k = $('input-headSmoothingToggleKey'), engine = ui.profile.engineOptimizations; edit('engineOptimizations',true); ui.navigate('keys'); k.click(); press(122,'as');
       check('The Head smoothing key refuses a key another switch uses',k.classList.contains('capturing') && ui.profile.headSmoothingToggleKey === '120:6' && k.closest('#panel-keys') !== null); press(27);
-      edit('engineOptimizations',engine); edit('headSmoothingPosition',true); edit('headSmoothing',false); }
+      edit('engineOptimizations',engine); edit('headSmoothingPosition',true); edit('headSmoothing',false);
+      ui.navigate('home'); const box = $('featureCheck-smoothing'), row = $('feature-smoothing'), line = () => $('featureSummary-smoothing').textContent, offLine = line(); box.click(); const on = ui.profile.headSmoothing && row.classList.contains('on') && box.checked;
+      edit('headSmoothingStrength',150); const set = line(); edit('headSmoothingStrength',100); box.click();
+      check('Home has Head smoothing under View and head: its switch turns it on and off, its line says what it is for, then its strength',row.closest('.home-group').querySelector('h2').textContent === 'View and head' && offLine === window.UI.groups.smoothing.line && on && set === 'Strength: 150%' && !ui.profile.headSmoothing && !row.classList.contains('on') && line() === offLine,`${offLine} / ${set}`);
+      row.querySelector('.home-name').click(); check('Its name on Home opens its settings',page === 'smoothing'); }
     { const was = {pupilShift:ui.profile.pupilShift, quadViews:ui.profile.quadViews, gaze:ui.profile.gaze, engine:ui.profile.engineOptimizations}; edit('engineOptimizations',true);
       edit('pupilShift',true); edit('quadViews','PimaxNative'); edit('gaze','EyeTracked'); ui.navigate('pupil'); const k = $('input-pupilShiftToggleKey');
       check('Pupil shift has its own tab, with its switch as a capture field (Ctrl+Shift+F10)',page === 'pupil' && !need('pupil') && ui.fields.find(f => f.path === 'pupilShiftToggleKey').type === 'hotkey' && ui.profile.pupilShiftToggleKey === '121:5' && k.textContent === 'Ctrl+Shift+F10');

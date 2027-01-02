@@ -22,7 +22,7 @@ const ICONS = {
   help:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6 M12 16.4v.2',
   warn:'M12 4 2.8 19.5h18.4Z M12 10v4.5 M12 17v.3', check:'M5 12.5l4.5 4.5L19 7.5', down:'M5 9l7 7 7-7'
 };
-const GROUP_ICONS = {engine:'performance', boost:'boost', quad:'picture', stability:'picture', framegen:'framegen', edges:'picture', rotation:'programs', dlss:'dlss', dlss5:'dlss', color:'vision', far:'depth', depthboost:'depth', audio:'sound'};
+const GROUP_ICONS = {engine:'performance', boost:'boost', quad:'picture', stability:'picture', framegen:'framegen', edges:'picture', rotation:'programs', dlss:'dlss', dlss5:'dlss', color:'vision', far:'depth', depthboost:'depth', smoothing:'head', audio:'sound'};
 const icon = (id, extra = '') => `<svg class="ic${extra}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id]}"/></svg>`;
 
 // ---- Sections and tabs ---------------------------------------------------------------------------------------------
@@ -393,7 +393,7 @@ function renderTrouble() {
 }
 
 // ---- Home ------------------------------------------------------------------------------------------------------------
-const HOME = [[['Speed and smoothness',['engine','boost','quad','framegen']],['Sound',['audio']]],[['Picture and depth',['dlss','color','far','depthboost','stability','rotation','dlss5']]]];
+const HOME = [[['Speed and smoothness',['engine','boost','quad','framegen']],['View and head',['smoothing']],['Sound',['audio']]],[['Picture and depth',['dlss','color','far','depthboost','stability','rotation','dlss5']]]];
 const HOME_KEYS = {engine:'engine', boost:'boost', quad:'quad', framegen:'framegen', dlss5:'dlss'};
 let lastColor = 'Fix';
 function buildHome() {
@@ -416,6 +416,7 @@ function homeSummary(id, p) {
   if (id === 'far') return 'Strength: '+valueText(fieldOf('farDepthPreset'), p);
   if (id === 'depthboost') return `${valueText(fieldOf('depthBoostMode'), p)} · up to ×${num(depthMax(p))}`;
   if (id === 'stability') return 'Strength: '+num(p.peripheryStabilityStrength);
+  if (id === 'smoothing') return `Strength: ${num(p.headSmoothingStrength)}%`;
   return UI.groups[id].line;
 }
 function renderHomeRows() {
