@@ -482,17 +482,18 @@ writes the file and loads the layer only while Head smoothing is on, in VR.
 
 ## Head view layer (HeadView.ini)
 
-The head view OpenXR layer (`native/head_view`, [HEAD_VIEW.md](HEAD_VIEW.md)). The defaults are the layer's own.
+The head view OpenXR layer (`native/head_view`, [HEAD_VIEW.md](HEAD_VIEW.md)). The defaults are the layer's own. The app writes the
+file and loads the layer only while Pivot is on, or Snap views with at least one view, in VR.
 
 | Lever (UI name) | Keys | Default | What it does | Finds DCS | 2.9.33 | Verdict | Status |
 |---|---|---|---|---|---|---|---|
-| Pivot | [Pivot] Enabled, ActiveAtStart | 0, 0 | Turns the view further than the head; on from the start or with its key. | independent | yes | - | dev-only: the app does not write it yet |
-| Pivot to the side | [Pivot] YawMultiplier, YawDeadzone, YawMaxExtra | 1.5, 8°, 120° | How much further, from where on, and how much at most. | independent | yes | - | dev-only: the app does not write it yet |
-| Pivot up and down | [Pivot] PitchMultiplier, PitchDeadzone, PitchMaxExtra | 1.5, 8°, 120° | The same for the pitch; a multiplier of 1 leaves it alone. | independent | yes | - | dev-only: the app does not write it yet |
-| Pivot feel | [Pivot] RampSeconds, Smoothing | 0.35 s, 0.2 | How softly it comes on and goes, and how closely the added turn follows the head. | independent | yes | - | dev-only: the app does not write it yet |
-| Pivot in snap views | [Pivot] ApplyToSnapViews | 0 | The head's turn is multiplied in a snap view too, measured from where the key was pressed. | independent | yes | - | dev-only: the app does not write it yet |
-| Snap views | [SnapView1] to [SnapView16] Name, Yaw, Pitch, RightCm, UpCm, ForwardCm | none | A key shows another view: its angles and how far the head moves. | independent | yes | - | dev-only: the app does not write it yet |
-| Snap view keys | [SnapView1] to [SnapView16] TransitionSeconds, Hold | 0.18 s, 0 | How long the way there takes; held or switched. | independent | yes | - | dev-only: the app does not write it yet |
+| Pivot, On when DCS starts | [Pivot] Enabled, ActiveAtStart; pivot, pivotAtStart | 0, 0 | Turns the view further than the head; on from the start or with its key. Not with Keep VectorXR head rotation. | independent | yes | - | shipped option (off by default) |
+| Sideways multiplier, Sideways deadzone, Most added sideways | [Pivot] YawMultiplier, YawDeadzone, YawMaxExtra; pivotYawMultiplier, pivotYawDeadzone, pivotYawMaxExtra | 1.5, 8°, 120° | How much further, from where on, and how much at most. | independent | yes | - | shipped option (off by default) |
+| Up and down multiplier, Up and down deadzone, Most added up and down | [Pivot] PitchMultiplier, PitchDeadzone, PitchMaxExtra; pivotPitchMultiplier, pivotPitchDeadzone, pivotPitchMaxExtra | 1.5, 8°, 120° | The same for the pitch; a multiplier of 1 leaves it alone. | independent | yes | - | shipped option (off by default) |
+| Fade time, Pivot smoothing | [Pivot] RampSeconds, Smoothing; pivotRampSeconds, pivotSmoothing | 0.35 s, 0.2 | How softly it comes on and goes, and how closely the added turn follows the head. | independent | yes | - | shipped option (off by default) |
+| Also in snap views | [Pivot] ApplyToSnapViews; pivotInSnapViews | 0 | The head's turn is multiplied in a snap view too, measured from where the key was pressed. | independent | yes | - | shipped option (off by default) |
+| Snap views | [SnapView1] Name, Yaw, Pitch, RightCm, UpCm, ForwardCm (the same up to SnapView16); snapViews, snapViewList | off, none | A key shows another view: its angles and how far the head moves. Off, no section is written. | independent | yes | - | shipped option (off by default) |
+| Time to get there, Only while its key is held | [SnapView1] TransitionSeconds, Hold (the same up to SnapView16); in snapViewList | 0.18 s, 0 | How long the way there takes; held or switched. | independent | yes | - | shipped option (off by default) |
 
 ---
 

@@ -248,6 +248,7 @@ function describeProp(prop) {
   if (ROUTE_PROPS.includes(prop)) return {key:'route', name:'Headset', group:null, props:ROUTE_PROPS, text:p => routeName(p)};
   if (prop === 'layersOffForDcs') return {key:prop, name:'VR add-ons off for DCS', group:'addons', props:[prop], text:p => String((p.layersOffForDcs ?? []).length)};
   if (/^flightDisplay/.test(prop)) return {key:'flightDisplayMode', name:nameOf('flightDisplayMode'), group:'helpers', props:['flightDisplayWidth','flightDisplayHeight','flightDisplayRefresh'], text:displayModeLabel};
+  const head = describeHeadView(prop); if (head) return head;
   const list = fields.filter(f => f.prop === prop), f = list.find(x => !hiddenOnPage(x)) ?? list[0];
   if (f) return {key:prop, name:nameOf(f.path), path:f.path, group:f.group, props:[prop], text:p => valueText(f, p)};
   if (prop === 'developerOptions') return {key:prop, name:'Developer options', group:null, props:[prop], text:p => p.developerOptions ? 'On' : 'Off'};

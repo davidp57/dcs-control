@@ -80,6 +80,7 @@ window.runWebSmoke = async function(userGuide) {
     'dcs','options','keepDcsLauncher',
     'eyeDistance','eyeDistanceMm','pupilShift','pupilShiftEyeRadiusMm','pupilShiftVirtualImageM','peripheryStability','peripheryStabilityStrength','farDepth','farDepthPreset',
     'headSmoothing','headSmoothingStrength','headSmoothingRotationCutoff','headSmoothingRotationBeta','headSmoothingPosition','headSmoothingPositionCutoff','headSmoothingPositionBeta','headSmoothingSpeedCutoff','headSmoothingToggleKey',
+    'pivot','pivotAtStart','pivotYawMultiplier','pivotPitchMultiplier','pivotYawDeadzone','pivotYawMaxExtra','pivotPitchDeadzone','pivotPitchMaxExtra','pivotRampSeconds','pivotSmoothing','pivotInSnapViews','snapViews',
     'depthBoost','ownAircraftTrueDepth','depthBoostMode','depthBoostRealisticMax','depthBoostFarStartM','depthBoostFarFullM','depthBoostMax','depthBoostNearM','depthBoostMinAglM',
     'colorMode','colorGradingOff','panelGamut','colorFixExposureEv','colorFixNightEv','colorFixSaturation','colorFixWarmth','colorFixAdaptBright','colorFixAdaptDark','colorEnhancedExposureEv',
     'colorEnhancedNightEv','colorEnhancedSaturation','colorEnhancedWarmth','colorEnhancedAdaptBright','colorEnhancedAdaptDark','nightVision','nightVisionStrength',
@@ -90,7 +91,7 @@ window.runWebSmoke = async function(userGuide) {
     'headsetPanel','diagnosticOverlayAtStart','headsetPanelPosition','diagnosticVram','diagnosticOverlayKey','frameGenModeKey','engineToggleKey','neuralToggleKey','pupilShiftToggleKey','farDepthToggleKey',
     'depthBoostToggleKey','colorModeKey','audioToggleKey','keepVectorXrHeadRotation','runtimeManifestPath'];
   // Every group with an Advanced fold (details.advanced, "more-" and the group).
-  const ADVANCED_FOLDS = ['engine','boost','helpers','quad','framegen','fgimage','limit','dlss','dlss5','color','night','gvision','dof','depthboost','pupil','smoothing','audio','dcs'].map(g => 'more-'+g);
+  const ADVANCED_FOLDS = ['engine','boost','helpers','quad','framegen','fgimage','limit','dlss','dlss5','color','night','gvision','dof','depthboost','pupil','smoothing','pivot','audio','dcs'].map(g => 'more-'+g);
   /** The names an Advanced line lists. */
   const foldText = path => $('setting-'+path).closest('details').querySelector(':scope > summary > small').textContent;
   /** Whether that line names exactly the settings of the fold that show. */
@@ -856,9 +857,28 @@ window.runWebSmoke = async function(userGuide) {
       check('View and head has Head smoothing, off, its settings greyed out with the reason and its key beside them',page === 'smoothing' && $('pageTitle').textContent === 'View and head' && !ui.profile.headSmoothing && off.every(Boolean) && $('why-headSmoothingStrength').textContent.startsWith('Turn on Head smoothing first.') && $('info-smoothing').textContent.includes('Alt+Shift+F9'));
       edit('headSmoothing',true); edit('headSmoothingPosition',false);
       check('On, they open; without the position its own two stay closed',!own[0].input.disabled && !own[1].input.disabled && own[3].input.disabled && $('input-headSmoothingStrength').value === '100');
-      const k = $('input-headSmoothingToggleKey'), engine = ui.profile.engineOptimizations; edit('engineOptimizations',true); const said = await bind('headSmoothingToggleKey',122,6);
+      const k = $('input-headSmoothingToggleKey'), engine = ui.profile.engineOptimizations; edit('engineOptimizations',true); await until(() => ui.engineRuns(ui.profile)); const said = await bind('headSmoothingToggleKey',122,6);
       check('The Head smoothing key refuses a key another switch uses',said.includes('already used by the ') && ui.profile.headSmoothingToggleKey === '120:6' && k.closest('#panel-keys') !== null,said);
+      await openBind('headSmoothingToggleKey'); $('comboClear').click(); $('comboDevice').value = 'keyboard'; $('comboDevice').dispatchEvent(new Event('change')); for (const key of [65,66]) { $('comboInput').value = 'k'+key; $('comboAddListed').click(); } $('comboSave').click();
+      check('It takes one key, as the layer reads it itself',$('comboDialog').open && $('comboStatus').textContent.startsWith('This function takes one key') && ui.profile.headSmoothingToggleKey === '120:6',$('comboStatus').textContent); $('comboCancel').click();
       edit('engineOptimizations',engine); edit('headSmoothingPosition',true); edit('headSmoothing',false); }
+    { const before = JSON.stringify(ui.profile); ui.navigate('pivot'); const own = ['pivotAtStart','pivotYawMultiplier','pivotRampSeconds','pivotInSnapViews'].map(path => ui.fields.find(f => f.path === path));
+      check('Pivot is off, its settings greyed out with the reason, and its three keys wait for a button',page === 'pivot' && !ui.profile.pivot && own.every(f => f.input.disabled) && $('why-pivotAtStart').textContent.startsWith('Turn on Pivot first.') && ['headPivot','headSetOrigin','headReleaseOrigin'].every(k => $('headkey-'+k).textContent === 'Not assigned'));
+      edit('pivot',true); edit('pivotYawMultiplier','2'); check('On, they open',own.every(f => !f.input.disabled) && ui.profile.pivotYawMultiplier === 2);
+      // A key of the head view: no profile holds it, so it is found by its button and by what the list says.
+      const bindHead = async (path, vk, mods) => { $('headbind-'+path).click(); await until(() => window.comboEditor.devices.length); chooseKeys(vk, mods); $('comboSave').click(); if ($('comboStatus').classList.contains('error')) { const said = $('comboStatus').textContent; $('comboCancel').click(); return said; } await until(() => !$('comboDialog').open); return ''; };
+      let said = await bindHead('headPivot',80,6); check('The pivot takes a key',!said && $('headkey-headPivot').textContent === 'Alt + Shift + P',said || $('headkey-headPivot').textContent);
+      said = await bindHead('headSetOrigin',80,6); check('The same key for the origin is refused, and the pivot named',said.includes('already used by the Pivot key') && $('headkey-headSetOrigin').textContent === 'Not assigned',said);
+      ui.navigate('snapviews'); check('No snap view yet',page === 'snapviews' && !ui.profile.snapViews && !$('snapEmpty').hidden);
+      $('snapAdd').click(); $('snapAdd').click(); check('The first view turns them on, and each has a number',ui.profile.snapViews && ui.profile.snapViewList.map(v => v.slot).join() === '1,2' && $('snapEmpty').hidden && document.activeElement.closest('#snap-2'));
+      const set = (slot, prop, value) => { const input = $('snap-'+slot).querySelector(`[data-snap=${prop}]`); if (input.type === 'checkbox') input.checked = value; else input.value = value; input.dispatchEvent(new Event('change',{bubbles:true})); return input.value; };
+      set(1,'label','Left console'); set(1,'yaw','-65'); set(1,'upCm','2,5'); set(1,'hold',true); const kept = [set(1,'pitch','200'), set(1,'yaw','x')]; const view = ui.profile.snapViewList[0];
+      check('A view keeps its name and values; one out of its range is brought into it, and no number changes nothing',view.label === 'Left console' && view.yaw === -65 && view.upCm === 2.5 && view.hold && view.pitch === 85 && kept.join() === '85,-65' && $('headbind-headSnapView1').getAttribute('aria-label') === 'Bind: Left console key',JSON.stringify(view));
+      said = await bindHead('headSnapView1',49,6); check('A view takes a key',!said && $('headkey-headSnapView1').textContent === 'Alt + Shift + 1',said);
+      $('snap-1').querySelector('[data-snap-delete]').click(); await until(() => !document.querySelector('#snap-1')); check('Deleted, the other view keeps its number',ui.profile.snapViewList.map(v => v.slot).join() === '2');
+      $('snapAdd').click(); check('The free number comes back without the old key',ui.profile.snapViewList.map(v => v.slot).join() === '2,1' && $('headkey-headSnapView1').textContent === 'Not assigned');
+      ui.navigate('pivot'); $('headbind-headPivot').click(); await until(() => window.comboEditor.devices.length); $('comboRemove').click(); await until(() => !$('comboDialog').open); check('Remove leaves the pivot without a key',$('headkey-headPivot').textContent === 'Not assigned');
+      ui.profile.snapViewList = []; edit('snapViews',false); edit('pivotYawMultiplier','1.5'); edit('pivot',false); check('All back as it was',JSON.stringify(ui.profile) === before); }
     { const was = {pupilShift:ui.profile.pupilShift, quadViews:ui.profile.quadViews, gaze:ui.profile.gaze, engine:ui.profile.engineOptimizations}; edit('engineOptimizations',true);
       edit('pupilShift',true); edit('quadViews','PimaxNative'); edit('gaze','EyeTracked'); ui.navigate('pupil'); const k = $('input-pupilShiftToggleKey');
       check('Pupil shift has its own tab, with its key (Ctrl+Shift+F10)',page === 'pupil' && !need('pupil') && ui.fields.find(f => f.path === 'pupilShiftToggleKey').type === 'hotkey' && ui.profile.pupilShiftToggleKey === '121:5' && k.textContent === 'Ctrl+Shift+F10');

@@ -91,9 +91,9 @@ function wireDefaultKey(f) {
   });
 }
 /** Who has the key or combination, and what to do about it. */
-const takenText = (keys, by) => `${keys} is already used by the ${HOTKEYS[by].name} key. Change or remove it there first.`;
+const takenText = (keys, by) => `${keys} is already used by the ${keyOwner(by)} key. Change or remove it there first.`;
 /** The other in-flight key in use that is this key already. */
-const keyTaken = (path, value) => HOTKEYS[path].others.find(o => HOTKEYS[o].used(profile) && sameKey(profile[o] ?? HOTKEYS[o].fallback, value));
+const keyTaken = (path, value) => (HOTKEYS[path]?.others ?? Object.keys(HOTKEYS)).find(o => HOTKEYS[o].used(profile) && sameKey(profile[o] ?? HOTKEYS[o].fallback, value)) ?? (isHeadKey(path) ? undefined : headKeyTaken(value));
 // <uses-rules>
 /** quad: the bundled Quad Views (VrProfile.UsesBundledQuadViews); a blank layer folder is no folder. */
 /** The DLSS 5 file holds two models: version 310.9 does, 310.8 has one. A file the profile names itself has no version here. */
@@ -351,6 +351,12 @@ function buildFields() {
   field('headSmoothingPositionCutoff', 'number', [.05,20,.05], smoothsPosition, 'Hz');
   field('headSmoothingPositionBeta', 'number', [0,200,1], smoothsPosition);
   field('headSmoothingSpeedCutoff', 'number', [.1,20,.1], smoothing, 'Hz');
+  // The pivot (native/head_view): the ranges are the layer's own (HeadViewLayer.Check). Its keys and the snap views are in headview.js.
+  const pivotOn = p => p.pivot;
+  field('pivotYawMultiplier', 'number', [1,3,.05], pivotOn, '×'); field('pivotPitchMultiplier', 'number', [1,3,.05], pivotOn, '×');
+  field('pivotYawDeadzone', 'number', [0,180,1], pivotOn, '°'); field('pivotYawMaxExtra', 'number', [0,180,1], pivotOn, '°');
+  field('pivotPitchDeadzone', 'number', [0,90,1], pivotOn, '°'); field('pivotPitchMaxExtra', 'number', [0,180,1], pivotOn, '°');
+  field('pivotRampSeconds', 'number', [0,2,.05], pivotOn, 's'); field('pivotSmoothing', 'number', [0,1,.05], pivotOn, 'ratio');
   const stability = p => p.peripheryStability;
   field('peripheryStability', 'toggle');
   field('peripheryStabilityStrength', 'number', [0,1,.05], stability, 'ratio');
@@ -531,6 +537,7 @@ function buildFields() {
   because(at('eyeDistanceMm'),['Set Eye distance to Set here first.','eyeDistance']);
   because(at('pupilShift','depthBoost'),NO_EYES);
   because(f => f.condition === pupil,on('pupilShift'));
+  because(f => f.condition === pivotOn,on('pivot'));
   because(f => f.condition === smoothing || f.condition === smoothsPosition,p => on(smoothing(p) ? 'headSmoothingPosition' : 'headSmoothing'));
   because(f => f.condition === stability,on('peripheryStability'));
   because(f => [depth,realistic,enhanced].includes(f.condition),on('depthBoost'));

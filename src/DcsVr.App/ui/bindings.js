@@ -19,10 +19,10 @@ const isBridge = value => { const k = parseKey(value); return Boolean(k && k[0] 
 const combinationFor = (value, list = combinations) => isBridge(value) ? list.find(c => sameKey(c.code, value)) ?? null : null;
 const sameCombination = (a, b) => JSON.stringify(canonical([a?.inputs, a?.press ?? 'Normal', a?.pressMs ?? null, a?.sounds ?? {}])) === JSON.stringify(canonical([b?.inputs, b?.press ?? 'Normal', b?.pressMs ?? null, b?.sounds ?? {}]));
 /** The keys whose combination is not the same in both lists. */
-const changedCombinations = (a, b) => a && b ? Object.keys(BRIDGE_KEYS).filter(p => { const x = a.find(c => c.key === p), y = b.find(c => c.key === p); return (x || y) && !sameCombination(x, y); }) : [];
+const changedCombinations = (a, b) => a && b ? [...new Set([...a, ...b].map(c => c.key))].filter(p => { const x = a.find(c => c.key === p), y = b.find(c => c.key === p); return (x || y) && !sameCombination(x, y); }) : [];
 /** The keys in use whose combination is not yet the one DCS is launched with. */
 const pendingCombinations = () => !profile || !state?.appliedDraft || !state.appliedCombinations ? []
-  : changedCombinations(state.appliedCombinations, combinations).filter(p => combinationFor(profile[p])?.key === p);
+  : changedCombinations(state.appliedCombinations, combinations).filter(p => isHeadKey(p) ? headKeyUsed(p, profile) || headKeyUsed(p, state.appliedDraft) : combinationFor(profile[p])?.key === p);
 /** The combinations with those of `keys` (all of them without it) as at the last launch. */
 function appliedCombinations(keys = null) {
   const applied = state?.appliedCombinations; if (!applied) return clone(combinations);
@@ -30,7 +30,7 @@ function appliedCombinations(keys = null) {
   return clone([...combinations.filter(c => !back(c)), ...applied.filter(c => !keys || keys.includes(c.key))]);
 }
 /** What a key was assigned to at the last launch. */
-const appliedKeyText = (base, path) => hotkeyText(base[path], HOTKEYS[path].fallback, state?.appliedCombinations ?? combinations);
+const appliedKeyText = (base, path) => isHeadKey(path) ? headKeyText(path, state?.appliedCombinations ?? combinations) : hotkeyText(base[path], HOTKEYS[path].fallback, state?.appliedCombinations ?? combinations);
 const inputControl = i => i.button != null ? 'Button '+(i.button+1) : `Hat ${i.hat+1} ${String(i.direction).toLowerCase()}`;
 const inputName = i => i.joy ? 'Joystick button '+parseJoy(i.joy)[2] : i.key != null ? COMBO_MODIFIERS[i.key] ?? keyName(i.key) : `${i.deviceName}: ${inputControl(i).toLowerCase()}`;
 /** "Button 37 + 31 + 96": the word is said once for a row of buttons of one device. */
@@ -38,7 +38,8 @@ function shortCombination(inputs) {
   return inputs.map((i, n) => { const last = inputs[n-1];
     return i.key != null ? inputName(i) : i.button != null && last?.button != null && last.deviceGuid === i.deviceGuid ? String(i.button+1) : inputControl(i); }).join(' + ');
 }
-function combinationText(value, list) { const c = combinationFor(value, list); return c ? shortCombination(c.inputs)+(PRESS_NAMES[c.press] ? ` (${PRESS_NAMES[c.press]}${(c.pressMs ?? PRESS_DEFAULTS[c.press]) === PRESS_DEFAULTS[c.press] ? '' : `, ${c.pressMs} ms`})` : '') : ''; }
+const inputsText = c => shortCombination(c.inputs)+(PRESS_NAMES[c.press] ? ` (${PRESS_NAMES[c.press]}${(c.pressMs ?? PRESS_DEFAULTS[c.press]) === PRESS_DEFAULTS[c.press] ? '' : `, ${c.pressMs} ms`})` : '');
+function combinationText(value, list) { const c = combinationFor(value, list); return c ? inputsText(c) : ''; }
 /** The devices of a combination under its field; for a bridge key alone, that nothing here presses it. */
 function combinationNote(path, value) {
   const c = combinationFor(value);
@@ -105,14 +106,14 @@ async function loadCombinations() { try { takeCombinations(await request('bindin
     el('comboInputs').innerHTML = inputs.length ? inputs.map((i,n) => `<li><span>${escape(inputName(i))}${connected(i) ? '' : ' <small>(not connected)</small>'}</span><button type="button" class="icon-button" data-combo-remove="${n}" aria-label="Remove ${escape(inputName(i))}">×</button></li>`).join('')
       : '<li class="empty">Nothing yet</li>';
     const full = inputs.length >= COMBO_MAX;
-    const on = el('comboOn').checked;
+    const on = el('comboOn').checked; el('comboOn').closest('label').hidden = Boolean(field?.head);
     el('comboOnText').textContent = on ? 'On' : 'Off'; el('comboOn').disabled = saving || recording(); el('comboBody').inert = !on;
     el('comboLead').textContent = on ? 'Up to four buttons, hat directions or keys held together, from any device. It works when the last one goes down, in any order. If one of them also has a function alone, press the one at the end of the list last.' : 'Not assigned: no key or button switches it in flight. What is set below is kept for when you turn it on.';
     el('comboRecord').textContent = mode === 'record' ? 'Stop' : 'Record all together'; el('comboLast').textContent = mode === 'last' ? 'Stop' : 'Record last only'; el('comboShow').textContent = mode === 'show' ? 'Stop' : 'Show what I press';
     el('comboRecord').disabled = saving || mode === 'last'; el('comboLast').disabled = saving || mode === 'record'; el('comboShow').disabled = saving || recording();
     el('comboClear').disabled = saving || recording() || !inputs.length; el('comboAddListed').disabled = saving || recording() || full || !el('comboInput').value;
     el('comboSave').disabled = saving || recording() || on && !inputs.length;
-    el('comboRemove').hidden = !on || !combinationFor(field?.input.value); el('comboRemove').disabled = saving || recording();
+    el('comboRemove').hidden = !on || !(field?.head ? combinations.some(c => c.key === field.path) : combinationFor(field?.input.value)); el('comboRemove').disabled = saving || recording();
     el('comboShown').textContent = mode !== 'show' ? 'Nothing is added: the lists above follow what you press.' : shown?.length ? shown.map(inputName).join(' + ') : 'Press any button, hat or key. Esc ends it.'; el('comboShown').classList.toggle('active',mode === 'show');
   }
   function renderDevices() {
@@ -186,8 +187,9 @@ async function loadCombinations() { try { takeCombinations(await request('bindin
   async function open(f) {
     session++; field = f; mode = null; shown = null; saving = false; devices = [];
     // Off keeps what was set in the file of the combinations, a key alone too; without any, the key it has out of the box.
-    const value = f.input.value || HOTKEYS[f.path].fallback, on = keyBound(value), kept = combinationFor(value) ?? (on ? null : combinations.find(c => c.key === f.path));
-    inputs = kept ? clone(kept.inputs) : keyInputs(on ? value : HOTKEYS[f.path].fallback); sounds = {...(kept?.sounds ?? {})}; press = kept?.press ?? 'Normal'; times = {...comboTimes}; renderPress(); recalled = Boolean(kept); renderSounds();
+    // A key of the head view has no value in the profile: its combination is all there is.
+    const value = f.input.value || HOTKEYS[f.path]?.fallback, on = Boolean(f.head) || keyBound(value), kept = f.head ? combinations.find(c => c.key === f.path) : combinationFor(value) ?? (on ? null : combinations.find(c => c.key === f.path));
+    inputs = kept ? clone(kept.inputs) : f.head ? [] : keyInputs(on ? value : HOTKEYS[f.path].fallback); sounds = {...(kept?.sounds ?? {})}; press = kept?.press ?? 'Normal'; times = {...comboTimes}; renderPress(); recalled = Boolean(kept); renderSounds();
     // Nothing yet: opened to be assigned.
     el('comboOn').checked = on || !inputs.length;
     el('comboTitle').textContent = f.title; status('Looking for joysticks…'); renderDevices(); render(); dialog.showModal(); el('comboRecord').focus();
@@ -203,16 +205,13 @@ async function loadCombinations() { try { takeCombinations(await request('bindin
     saving = true; render();
     try {
       if (next !== undefined) takeCombinations(await writeCombinations({step:'save', key:field.path, inputs:next, sounds:keep ? null : sounds, press, ...(next && PRESS_TIMES[press] ? {pressMs:times[press]} : {})}));
-      setKey(value ?? combinations.find(c => c.key === field.path).code); close();
+      if (!field.head) setKey(value ?? combinations.find(c => c.key === field.path).code); close();
       rememberEdit(); updateControls(); say(matchesApplied() ? 'Saved.' : 'Saved. Launch DCS applies the changes.');
     }
     catch(e) { status(e.message,'error'); } finally { saving = false; if (dialog.open) render(); }
   }
   /** [key, modifiers] of a key alone, else null: the parts in DCS read it themselves. */
-  function plainKey() {
-    const keys = inputs.filter(i => i.key != null && !COMBO_MODIFIERS[i.key]); if (keys.length !== 1 || inputs.some(i => i.key == null)) return null;
-    return [keys[0].key, [[17,1],[18,2],[16,4]].filter(([key]) => inputs.some(i => i.key === key)).reduce((sum, [,bit]) => sum+bit, 0)];
-  }
+  const plainKey = () => plainOf(inputs);
   /** A value of the profile as what is held for it. */
   function keyInputs(value) {
     if (parseJoy(value)) return [{joy:value}];
@@ -224,17 +223,24 @@ async function loadCombinations() { try { takeCombinations(await request('bindin
   function taken() {
     const joy = inputs.find(i => i.joy), plain = plainKey(), value = joy ? joy.joy : plain ? keyCode(plain) : null;
     // Only the keys in use count: a preset may leave a combination of this PC aside.
-    const by = value && keyTaken(field.path, value) || Object.keys(BRIDGE_KEYS).find(p => p !== field.path && HOTKEYS[p].used(profile) && (c => c && ((c.press ?? 'Normal') === press || plain && press === 'Normal' && !Object.keys(sounds).length) && c.inputs.length === inputs.length && c.inputs.every(i => inputs.some(x => same(now(x), now(i)))))(combinationFor(profile[p])));
+    const alone = !field.head && plain && press === 'Normal' && !Object.keys(sounds).length;
+    const chosen = c => c && ((c.press ?? 'Normal') === press || alone) && c.inputs.length === inputs.length && c.inputs.every(i => inputs.some(x => same(now(x), now(i))));
+    const by = value && keyTaken(field.path, value) || Object.keys(BRIDGE_KEYS).find(p => p !== field.path && HOTKEYS[p].used(profile) && chosen(combinationFor(profile[p])))
+      || combinations.find(c => c.key !== field.path && headKeyUsed(c.key, profile) && chosen(c))?.key;
     return by ? takenText(joy ? inputName(joy) : plain ? keyLabel(plain) : shortCombination(inputs), by) : null;
   }
   /** Said at once, not only at Save. */
   const done = text => { recall(); const by = taken(); status(by ?? text, by ? 'error' : ''); };
+  /** A function without a bridge key (Head smoothing): no combination can stand for it. */
+  const ownKeyOnly = () => !field.head && !(field.path in BRIDGE_KEYS);
   /** Why the keys chosen cannot be assigned, or null. */
   function problem() {
     const plain = plainKey(), joy = inputs.find(i => i.joy);
     if (joy && press !== 'Normal') return 'Take the joystick button out and press it again here, to use it with a long or double press.';
     if (joy && (inputs.length > 1 || Object.keys(sounds).length)) return 'Take the joystick button out and press it again here, to use it with a sound.';
     const range = PRESS_TIMES[press]; if (range && !(Number.isInteger(times[press]) && times[press] >= range[0] && times[press] <= range[1])) return `The time of a ${PRESS_NAMES[press]} is ${range[0]} to ${range[1]} ms.`;
+    // No bridge key is left for it, and the layer reads its key itself.
+    if (ownKeyOnly() && !joy && (!plain || press !== 'Normal')) return 'This function takes one key of the keyboard, alone or with Ctrl, Alt and Shift, pressed once.';
     if (plain) {
       const wrong = keyProblem(plain); if (wrong) return wrong;
       if (engineReserved(plain)) return `${keyLabel(plain)} is reserved by Engine Optimizations.`;
@@ -244,8 +250,9 @@ async function loadCombinations() { try { takeCombinations(await request('bindin
   }
   el('comboSave').addEventListener('click',() => {
     const joy = inputs.find(i => i.joy), plain = plainKey();
-    if (!el('comboOn').checked) { send(inputs.length && !joy && !problem() ? inputs : undefined, 'Off'); return; }
+    if (!el('comboOn').checked) { send(inputs.length && !joy && !ownKeyOnly() && !problem() ? inputs : undefined, 'Off'); return; }
     const wrong = problem(); if (wrong) { status(wrong,'error'); return; }
+    if (field.head) { send(inputs); return; }
     // A key alone, pressed once and without a sound, is read by the part in DCS itself.
     const silent = !Object.keys(sounds).length && press === 'Normal';
     // The earlier sounds were taken out here: they do not come back.
@@ -254,6 +261,7 @@ async function loadCombinations() { try { takeCombinations(await request('bindin
   });
   el('comboOn').addEventListener('change',() => { if (mode) start(mode); status(''); render(); });
   el('comboRemove').addEventListener('click',() => {
+    if (field.head) { send(null); return; }
     const fallback = HOTKEYS[field.path].fallback, by = parseKey(fallback)?.[0] ? keyTaken(field.path, fallback) : null;
     if (by) { status(takenText(keyLabel(parseKey(fallback)), by),'error'); return; }
     send(null, fallback, true);

@@ -226,7 +226,7 @@ static class ProfileTests
             {
                 Add("Cheeky", ConfigurationWriters.Cheeky(p)); Add("DcsQvCull", ConfigurationWriters.DcsQvCull(p, "C:/cache", emulatedListsMatter: true, dcsPixelDensity: 0.9)); // every key, as on an AMD PC
                 Add("Ofxr", ConfigurationWriters.Ofxr(p, "C:/bin")); Add("PupilShift", ConfigurationWriters.PupilShift(p, 64)); Add("QuadViews", ConfigurationWriters.QuadViews(p));
-                Add("HeadSmoothing", HeadSmoothingLayer.Ini(p));
+                Add("HeadSmoothing", HeadSmoothingLayer.Ini(p)); Add("HeadView", HeadViewLayer.Ini(p with { SnapViews = true, SnapViewList = [new(1)] })); // the other 15 views have the same keys
             }
             var listPath = Path.Combine(workspace, "scripts/written-keys.txt");
             var text = "# Every ini key DCS Control writes: writer, section, key. Made by DcsVr.Tests (DCSVR_UPDATE_WRITTEN_KEYS=1 rewrites it);\n# scripts/check-written-keys.ps1 checks that each one is read by its component.\n" + string.Concat(keys.Select(k => k + "\n"));

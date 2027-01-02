@@ -21,7 +21,7 @@ function initializeUpdates() {
   $('updateAuto').addEventListener('change',e => setUpdateChecks(e.target.checked));
 }
 async function initialize() {
-  buildSections(); buildNavigation(); buildFields(); buildHome(); initializeLayout(); nameMoreButtons(); navigate('home');
+  buildSections(); buildNavigation(); buildFields(); buildHome(); initializeLayout(); initializeHeadView(); nameMoreButtons(); navigate('home');
   // Launch and Apply ask once before setting another program's dxgi.dll aside (ReShade, an overlay).
   // The page is busy from the click on, so a double click launches once and nothing waits on an idle page in between.
   ['launch','launch2d','apply'].forEach(id => $(id).addEventListener('click',async () => {

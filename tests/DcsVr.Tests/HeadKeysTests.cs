@@ -67,8 +67,9 @@ static class HeadKeysTests
 
             // Their reader starts with DCS though no key of the profile asks for it.
             File.WriteAllText(path, good); var cli = Directory.CreateDirectory(Path.Combine(root, "head-cli")).FullName; File.WriteAllText(Path.Combine(cli, "DcsVr.Cli.exe"), "");
-            require(BindingsRuntime.BuildStart(state, new(), 42, null, cli) is not null, "No reader for the head view's keys.");
-            read.WithHeadView("headPivot", null).WithHeadView("headSnapView1", null).Save(path); require(BindingsRuntime.BuildStart(state, new(), 42, null, cli) is null, "A reader for nothing.");
+            var uses = new VrProfile { Pivot = true, SnapViews = true, SnapViewList = [new(1)] };
+            require(BindingsRuntime.BuildStart(state, uses, 42, null, cli) is not null, "No reader for the head view's keys."); require(BindingsRuntime.BuildStart(state, new(), 42, null, cli) is null, "A reader for a head view that is off.");
+            read.WithHeadView("headPivot", null).WithHeadView("headSnapView1", null).Save(path); require(BindingsRuntime.BuildStart(state, uses, 42, null, cli) is null, "A reader for nothing.");
         });
     }
 }

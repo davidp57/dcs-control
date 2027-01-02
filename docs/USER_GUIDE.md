@@ -19,7 +19,7 @@
   - Picture: [Quad Views](#quad-views), [Frame generation](#frame-generation), [Fast head-turn compensation](#fast-head-turn-compensation), [DLSS](#dlss), [DLSS 5](#dlss-5), [Foveated Super Resolution](#foveated-super-resolution)
   - Color and vision: [Color](#color), [Light fixes](#light-fixes), [Night vision and glare](#night-vision-and-glare), [G vision](#g-vision), [Eye-focus blur](#eye-focus-blur)
   - Depth: [Far depth](#far-depth), [Depth boost](#depth-boost), [Eye distance](#eye-distance), [Pupil shift](#pupil-shift)
-  - View and head: [Head smoothing](#head-smoothing)
+  - View and head: [Head smoothing](#head-smoothing), [Pivot](#pivot), [Snap views](#snap-views), [Coming from VectorXR](#coming-from-vectorxr)
   - Sound: [3D headphone audio](#3d-headphone-audio)
   - Keys and panel: [In-flight keys](#in-flight-keys), [Headset panel](#headset-panel)
   - [In flight](#in-flight), [Last flight](#last-flight), [Presets](#presets)
@@ -592,7 +592,56 @@ Off by default. Your head is never quite still: your heart and your neck give it
 - **Advanced** has the two filters, for turning and for moving the head. **Cutoff**: lower is steadier. **Response**: higher follows a fast move sooner.
 - In a fast turn the smoothed head is a few degrees behind yours, so a strip at the edge of the view can stay black for a moment. Raise **Rotation response** to make it smaller. **Fast head-turn compensation** covers less of it while Head smoothing is on.
 
-Turning it on or off applies at the next launch. To compare in flight, press **Alt+Shift+F9**.
+Turning it on or off applies at the next launch. To compare in flight, press **Alt+Shift+F9**. Its key is one key of the keyboard, not a joystick button.
+
+### Pivot
+
+Off by default and not flown much yet. Past a small angle, the deadzone, your view turns further than your head, so you can check six without turning all the way round. It is under **View and head**.
+
+1. Turn on **Pivot**.
+2. Under **Keys**, press **Bind** beside **Pivot key** and choose a key or a joystick button. One press turns it on, the next one off. With **On when DCS starts** you need no key.
+3. Press **Launch DCS**.
+
+- **Sideways multiplier** and **Up and down multiplier**: at 2, each degree past the deadzone counts twice. 1 adds nothing.
+- **Advanced** has the deadzones, the most it may add, how long it takes to come on, and its smoothing.
+- **Set origin** makes ahead where you sit and look now, for the pivot and the snap views. **Release origin** goes back to the headset's own.
+- The values change while DCS runs. Your keys are this PC's, for every preset, and a changed one works from the next launch.
+- Only one function may turn your view: **Launch DCS** refuses Pivot or Snap views together with **Keep VectorXR head rotation**. XRNeckSafer adds to them as well, so turn it off for DCS.
+- Never flown together with **Fast head-turn compensation**: Checks warns about it.
+
+### Snap views
+
+Off by default. A key moves your view to a place you set, such as a display or the left panel, and back. You need no Pivot for it. It is under **View and head**.
+
+1. Press **Add a view** and give it a name. The first one turns Snap views on.
+2. Press **Bind** and choose its key or joystick button.
+3. Set where it looks (**Sideways**, **Up and down**) and how far your head moves (**Move right**, **Move up**, **Move forward**). Right, up and forward are positive. All of it counts from ahead.
+4. Press **Launch DCS**. The values then change while DCS runs, so you can set a view while you look at it.
+
+- One press shows the view and the next one ends it. With **Only while its key is held** it lasts while you hold the key. Give such a view buttons that no long or double press uses.
+- You can have up to 16. Another view's key goes straight there.
+- **Also in snap views**, under Pivot, lets the pivot go on in a snap view.
+
+### Coming from VectorXR
+
+Pivot and Snap Views work as in VectorXR, with the same units and signs, so you can copy the numbers. In VectorXR, open Pivot and the profile for DCS, and copy:
+
+| In VectorXR | Here |
+|---|---|
+| Yaw: Multiplier, Deadzone, Max Extra | Sideways multiplier, Sideways deadzone, Most added sideways |
+| Pitch: Multiplier, Deadzone, Max Extra | Up and down multiplier, Up and down deadzone, Most added up and down |
+| Smoothing | Pivot smoothing |
+| Activation Ramp | Fade time |
+| Always active | On when DCS starts |
+| Enhanced Motion in Snap Views | Also in snap views |
+| A snap view's Yaw, Pitch | Sideways, Up and down |
+| Its position: right, up, forward (cm) | Move right, Move up, Move forward |
+| Its Transition | Time to get there |
+| A control on Hold, or on Toggle | **Only while its key is held** on, or off |
+
+The same numbers are in VectorXR's file `%LOCALAPPDATA%\VectorXR\config\settings.json`, under `pivotxr`. Then press **Bind** for each key and press the buttons again: VectorXR's buttons are not copied. At the end, turn off **Keep VectorXR head rotation**.
+
+Not here: a pivot held with its button, several controls for one view, Stepped mode, Deadzone Transition, a multiplier for each direction, moving the head with the turn, and nudges.
 
 ### 3D headphone audio
 
@@ -755,6 +804,7 @@ While DCS runs, settings marked **Live** change within about a second. **Change 
 | Color and vision | everything | turning on what follows your eyes, when DCS started without eye tracking for it |
 | Depth | Pupil shift, Depth boost, the strength of Far depth, Eye distance while Pupil shift or Depth boost runs | turning Far depth on or off, Eye distance without them |
 | Head smoothing, when DCS started with it | the strength and everything under Advanced | turning it on or off, its key |
+| Pivot and Snap views, when DCS started with one of them | every value, a view added or deleted | turning the last one off, their keys |
 | Sound | everything else | turning it on or off when DCS's speaker setting changes with it, Head tracking between frames, an ear profile imported after the launch |
 | Headset panel | position, FPS counter, Video memory | its key |
 

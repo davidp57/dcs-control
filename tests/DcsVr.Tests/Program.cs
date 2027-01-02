@@ -132,6 +132,7 @@ DcsVr.Tests.LiveComponentTests.Register();
 DcsVr.Tests.LiveWaitingTests.Register();
 DcsVr.Tests.HeadTurnCompensationTests.Register();
 DcsVr.Tests.HeadSmoothingTests.Register();
+DcsVr.Tests.HeadViewTests.Register();
 DcsVr.Tests.HuntNativeTests.Register();
 // A file of tests that no line above registers compiles and never runs: every class with a Register() has a test here.
 static Type FileClass(Type type) => type.DeclaringType is { } outer ? FileClass(outer) : type;

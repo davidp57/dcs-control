@@ -6,11 +6,16 @@
 - **Snap views**: a key or button shows a view you set up, to the left panel or over the shoulder, and back.
 
 The calculations are those of VectorXR's Pivot and Snap Views (DienerTech, MPL-2.0, see [THIRD_PARTY](THIRD_PARTY.md)); how
-the state is kept is new. The layer has not flown yet, and the app neither deploys it nor writes its keys yet.
+the state is kept is new. The layer has not flown yet.
+
+The app installs it (`src/DcsVr.Core/HeadView.cs`; the page is View and head, `ui/headview.js`) while Pivot is on, or Snap views with at
+least one view. Off, nothing of it is installed. Beside Keep VectorXR head rotation it is refused: only one may turn the head. With Fast
+head-turn compensation Checks warns, as the two have never flown together. How to copy a VectorXR setup: the
+[user guide](USER_GUIDE.md#coming-from-vectorxr).
 
 ## Place in the chain
 
-Right under Quad Views and above OFXR, where DCS Control loads VectorXR today ([INTERFACE](INTERFACE.md#vectorxr-head-rotation)).
+Right under Quad Views and above OFXR, where DCS Control loads VectorXR ([INTERFACE](INTERFACE.md#vectorxr-head-rotation)).
 Quad Views then places the focus area in the turned view, and frame generation works with the real head. With Quad Views off, Cheeky sits
 right above and asks for the runtime's extensions before any instance exists; the layer lets the loaded runtime answer.
 
@@ -76,6 +81,8 @@ it, one that is no number takes the default; the log says which. Yaw is positive
 | `RightCm`, `UpCm`, `ForwardCm` | 0 | -100 to 100 | How far the head moves, in the axes of ahead. |
 | `TransitionSeconds` | 0.18 | 0 to 2 | The way there and back. |
 | `Hold` | 0 | 0, 1 | 1: while held. 0: one press on, the next off. |
+
+The app keeps a view's number for as long as the view exists, so deleting one changes neither the others nor their keys.
 
 ## Keys
 

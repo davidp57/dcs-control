@@ -14,7 +14,8 @@ namespace DcsVr.Core;
 /// <param name="EngineDirectory">DCS engine optimizations (native/dcsqvcull): DcsQvCull.dll, DcsQvCullPayload.dll and DcsQvCull.lua.</param>
 /// <param name="PupilShiftDll">Pupil shift OpenXR layer (native/pupil_shift): XR_APILAYER_DCSVR_pupil_shift.dll.</param>
 /// <param name="HeadSmoothingDll">Head smoothing OpenXR layer (<see cref="HeadSmoothingLayer"/>).</param>
-public sealed record ComponentLocations(string? OfxrDirectory, string? CheekyDirectory, string? CheekyLayerDll, string? QuadViewsDirectory = null, string? OfxrLayerDll = null, string? EngineDirectory = null, string? PupilShiftDll = null, string? HeadSmoothingDll = null);
+/// <param name="HeadViewDll">Head view OpenXR layer, the pivot and the snap views (<see cref="HeadViewLayer"/>).</param>
+public sealed record ComponentLocations(string? OfxrDirectory, string? CheekyDirectory, string? CheekyLayerDll, string? QuadViewsDirectory = null, string? OfxrLayerDll = null, string? EngineDirectory = null, string? PupilShiftDll = null, string? HeadSmoothingDll = null, string? HeadViewDll = null);
 
 public sealed class DeploymentPlanner(ComponentLocations components)
 {
@@ -475,6 +476,18 @@ public sealed class DeploymentPlanner(ComponentLocations components)
                 if (VectorXr.RunsQuadViews(profile, inventory)) LoadHandsBelow(vector.Name!);
             }
         }
+        // The pivot and the snap views: where VectorXR's head rotation would be, which a profile never loads beside them.
+        if (profile.UsesHeadView)
+        {
+            var source = components.HeadViewDll is { } headView && File.Exists(headView) ? headView : throw new InvalidDataException("The head view layer is unavailable.");
+            var folder = PathPolicy.UnderRoot(profileRoot, HeadViewLayer.FolderName);
+            var dll = PathPolicy.UnderRoot(folder, HeadViewLayer.DllName);
+            Add(dll, Comp(source), "Head view OpenXR layer", runtimeLogs: [PathPolicy.UnderRoot(folder, "HeadView.log"), Path.Combine(folder, "HeadView.*.log")]);
+            var headViewIni = HeadViewLayer.Ini(profile);
+            Add(PathPolicy.UnderRoot(folder, HeadViewLayer.IniName), new UTF8Encoding(false).GetBytes(headViewIni), "Head view settings", iniValues: IniFile.Parse(headViewIni));
+            AddText(PathPolicy.UnderRoot(layersRoot, "head-view.json"), ConfigurationWriters.LayerManifest(HeadViewLayer.LayerName, dll, 1, "DCS Control · head view"), "Profile head view manifest");
+            layerNames.Insert(HeadViewLayer.InsertAt(layerNames), HeadViewLayer.LayerName);
+        }
         // Head smoothing goes below all of them, VectorXR included: every layer above then works with the one filtered head.
         if (profile.UsesHeadSmoothing)
         {
@@ -646,12 +659,12 @@ public sealed class DeploymentPlanner(ComponentLocations components)
     }
 
     /// <summary>Build enables at least one OpenXR layer for this launch profile: the conditions of its layer blocks, in their
-    /// order (Cheeky, bundled Quad Views, OFXR, eye-tracker bridge, Ultraleap, pupil shift, VectorXR, head smoothing). A new layer block
+    /// order (Cheeky, bundled Quad Views, OFXR, eye-tracker bridge, Ultraleap, pupil shift, VectorXR, head view, head smoothing). A new layer block
     /// adds its condition here; the planner tests compare this with Build's chain.</summary>
     public static bool LoadsOwnLayers(VrProfile profile, InventorySnapshot inventory, bool perceptionLayerPresent) =>
         profile.UsesCheeky || profile.QuadViews == QuadProvider.QuadViewsFoveated || LoadsOfxr(profile)
         || GazeBridge.Required(profile) && GazeBridge.Find(inventory) is not null
-        || LoadsPerceptionLayer(profile, perceptionLayerPresent) || profile.UsesHeadSmoothing
+        || LoadsPerceptionLayer(profile, perceptionLayerPresent) || profile.UsesHeadView || profile.UsesHeadSmoothing
         || !profile.Desktop && profile.KeepsVectorXr && HandTrackingLayer.PlanFor(inventory, VectorXr.LayerName).Load is not null;
 
     /// <summary>OFXR is loaded: frame generation, or the headset panel or Fast head-turn compensation without it.</summary>

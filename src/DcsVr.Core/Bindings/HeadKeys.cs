@@ -9,6 +9,8 @@ public sealed record HeadViewAction(string Id, string Name, int Index)
 {
     public const int SnapViews = 16;
     private const int FirstSnapView = 8;
+    /// <summary>The number of the snap view it shows, from 1; null for the others.</summary>
+    public int? SnapView => Index >= FirstSnapView ? Index - FirstSnapView + 1 : null;
     public static IReadOnlyList<HeadViewAction> All { get; } =
     [
         new("headPivot", "Pivot", 0), new("headSetOrigin", "Set origin", 1), new("headReleaseOrigin", "Release origin", 2),

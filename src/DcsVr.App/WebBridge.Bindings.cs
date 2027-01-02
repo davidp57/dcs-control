@@ -32,7 +32,8 @@ internal sealed partial class WebBridge
     }
     /// <summary>One change of the file at a time: each reads it, changes it and writes it again.</summary>
     private readonly Lock _combinationWrites = new();
-    private static object[] View(DcsVr.Core.Bindings.BindingsFile file) => [.. file.Bindings.Select(b => new { key = b.Action, code = b.Bridge.Code, inputs = b.Inputs, press = b.Press, pressMs = TimeOf(b.Press, file.Timings), sounds = b.Sounds })];
+    /// <summary>The combinations of the functions, then those of the head view layer: no profile holds a key for these, so they have no code.</summary>
+    private static object[] View(DcsVr.Core.Bindings.BindingsFile file) => [.. file.Bindings.Concat(file.HeadView ?? []).Select(b => new { key = b.Action, code = DcsVr.Core.Bindings.HeadViewAction.Find(b.Action) is null ? b.Bridge.Code : "", inputs = b.Inputs, press = b.Press, pressMs = TimeOf(b.Press, file.Timings), sounds = b.Sounds })];
     private static int? TimeOf(DcsVr.Core.Bindings.PressKind press, DcsVr.Core.Bindings.PressTimings times) => press switch
     { DcsVr.Core.Bindings.PressKind.Long => times.LongMilliseconds, DcsVr.Core.Bindings.PressKind.Double => times.DoubleMilliseconds, _ => null };
     private object[]? AppliedCombinations()
@@ -60,6 +61,9 @@ internal sealed partial class WebBridge
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or KeyNotFoundException or InvalidOperationException)
         { return JsonData.Serialize(new { id, ok = false, error = e.Message }); }
     }
+    private static bool Known(string action) => DcsVr.Core.Bindings.BridgeAction.Find(action) is not null || DcsVr.Core.Bindings.HeadViewAction.Find(action) is not null;
+    private static DcsVr.Core.Bindings.BindingsFile With(DcsVr.Core.Bindings.BindingsFile file, string action, DcsVr.Core.Bindings.BindingInput[]? inputs, Dictionary<string, string>? sounds, DcsVr.Core.Bindings.PressKind press) =>
+        DcsVr.Core.Bindings.HeadViewAction.Find(action) is null ? file.With(action, inputs, sounds, press) : file.WithHeadView(action, inputs, press);
     private static bool Writes(JsonElement data) => data.GetProperty("step").GetString() is "save" or "replace";
     private object BindingsStep(JsonElement data)
     {
@@ -89,7 +93,7 @@ internal sealed partial class WebBridge
                 return _recorder.Poll();
             case "save":
                 var action = data.GetProperty("key").GetString() ?? "";
-                if (DcsVr.Core.Bindings.BridgeAction.Find(action) is null) throw new InvalidOperationException("Unknown in-flight key.");
+                if (!Known(action)) throw new InvalidOperationException("Unknown in-flight key.");
                 var inputs = data.GetProperty("inputs") is { ValueKind: JsonValueKind.Array } list ? JsonData.Deserialize<DcsVr.Core.Bindings.BindingInput[]>(list.GetRawText()) : null;
                 if (inputs is not null && DcsVr.Core.Bindings.KeyBinding.Problem(inputs) is { } problem) throw new InvalidOperationException(problem);
                 var sounds = data.TryGetProperty("sounds", out var chosen) && chosen.ValueKind == JsonValueKind.Object ? JsonData.Deserialize<Dictionary<string, string>>(chosen.GetRawText()) : null;
@@ -104,18 +108,19 @@ internal sealed partial class WebBridge
                     File.Move(path, path + ".unreadable", overwrite: true); file = DcsVr.Core.Bindings.BindingsFile.Empty;
                 }
                 if (inputs is not null && data.TryGetProperty("pressMs", out var time) && time.ValueKind == JsonValueKind.Number && time.TryGetInt32(out var chosenMs)) file = file.WithTime(press, chosenMs);
-                DcsVr.Core.Bindings.BindingsFile.Change(service.StateRoot, file.With(action, inputs, sounds, press));
+                DcsVr.Core.Bindings.BindingsFile.Change(service.StateRoot, With(file, action, inputs, sounds, press));
                 break;
             // Undo, Put back: the whole list as it was. A key that loses its combination this way keeps its sounds too.
             case "replace":
                 var restored = DcsVr.Core.Bindings.BindingsFile.Empty;
                 try { restored = DcsVr.Core.Bindings.BindingsFile.Load(path); } catch (InvalidDataException) { }
                 foreach (var binding in restored.Bindings) restored = restored.With(binding.Action, null);
+                restored = restored with { HeadView = null };
                 foreach (var sent in JsonData.Deserialize<SentCombination[]>(data.GetProperty("bindings").GetRawText()))
                 {
-                    if (DcsVr.Core.Bindings.BridgeAction.Find(sent.Key) is null) throw new InvalidOperationException("Unknown in-flight key.");
+                    if (!Known(sent.Key)) throw new InvalidOperationException("Unknown in-flight key.");
                     if ((DcsVr.Core.Bindings.KeyBinding.Problem(sent.Inputs) ?? DcsVr.Core.Bindings.KeyBinding.SoundProblem(sent.Key, sent.Sounds)) is { } wrong) throw new InvalidOperationException(wrong);
-                    restored = restored.With(sent.Key, sent.Inputs, sent.Sounds, sent.Press);
+                    restored = With(restored, sent.Key, sent.Inputs, sent.Sounds, sent.Press);
                     if (sent.PressMs is { } ms) restored = restored.WithTime(sent.Press, ms);
                 }
                 DcsVr.Core.Bindings.BindingsFile.Change(service.StateRoot, restored);

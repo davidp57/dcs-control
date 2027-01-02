@@ -130,7 +130,7 @@ Intro text | not a table.
         'SKIP bbflat: DCS''s flat-pass VS / PS (a7697f1f / 92b45e18) not in this PC''s shader cache') -join "`n")
     Write-File (Join-Path $native 'dcs-cpu-opt/test-skips.txt') "transport_route_fast_matches_dcs_bit_for_bit: Transport.dll not found`n"
     Write-File (Join-Path $native 'pupil-shift/test-skips.txt') "SKIP drs_filter (ctest: skipped)`n"
-    foreach ($name in 'binaural', 'head-smoothing') { Write-File (Join-Path $native "$name/test-skips.txt") '' }
+    foreach ($name in 'binaural', 'head-smoothing', 'head-view') { Write-File (Join-Path $native "$name/test-skips.txt") '' }
     $gate = Get-NativeSkipProblems $native $allow
     $expected = @('pupil-shift: SKIP drs_filter', 'dcsqvcull: SKIP empty oracle fixtures', 'dcsqvcull: SKIP DLSS bench: no WARP device', 'dcsqvcull log: NO DCS INSTALL FOUND', 'dcsqvcull log: DcsQvCull tests: QV_R34_STOCK_DIR not set', 'dcsqvcull: SKIP dcs: DCS_BIN not set', 'dcsqvcull: SKIP chain fast', 'dcsqvcull: SKIP gbuffer inst', 'dcsqvcull: SKIP bbflat', 'dcs-cpu-opt: SKIP transport_route')
     foreach ($e in $expected) { Check "skips: refused '$e'" (@($gate.Problems | Where-Object { $_.StartsWith($e) }).Count -eq 1) ($gate.Problems -join ' | ') }
@@ -143,7 +143,7 @@ Intro text | not a table.
     $cleanGate = Get-NativeSkipProblems $clean @()
     Check 'skips: a clean run has no problem' ($cleanGate.Problems.Count -eq 0 -and $cleanGate.Missing.Count -eq 0)
     $none = Get-NativeSkipProblems (Join-Path $scratch 'native-none') @()
-    Check 'skips: every missing skip list is reported' ($none.Missing.Count -eq 5) ($none.Missing -join ', ')
+    Check 'skips: every missing skip list is reported' ($none.Missing.Count -eq 6) ($none.Missing -join ', ')
     Write-File (Join-Path $clean 'dcsqvcull/test-skips.txt') "SKIP empty oracle fixtures: QV_EOR_FIXTURES not set (no live chain dumped yet)`n"
     Write-File (Join-Path $clean 'pupil-shift/test-skips.txt') "SKIP layer_chain_old_dlls: no pair of DLLs from before PR #46 given`n"
     $real = Get-NativeSkipProblems $clean
@@ -173,7 +173,7 @@ Intro text | not a table.
         Check 'sign gate: only skips of the committed allowlist: passes' ((Get-Refusal) -ceq '') (Get-Refusal)
         $cases = @(
             @{ Name = 'a component with no skip list'; Do = { Remove-Item -LiteralPath (Join-Path $lists 'binaural/test-skips.txt') }; Says = '1 native check(s) did not run:', 'not recorded: artifacts/native/binaural/test-skips.txt' }
-            @{ Name = 'no skip list at all'; Do = { Remove-Item -LiteralPath $lists -Recurse -Force }; Says = , '5 native check(s) did not run:' }
+            @{ Name = 'no skip list at all'; Do = { Remove-Item -LiteralPath $lists -Recurse -Force }; Says = , '6 native check(s) did not run:' }
             @{ Name = 'a stamp that does not say what skipped'; Do = { $skipText.quadviews = $null }; Says = '1 native check(s) did not run:', 'not recorded: the skipped tests in the quadviews build stamp' }
             @{ Name = 'a native skip that is not on the list'; Do = { Write-File (Join-Path $lists 'dcsqvcull/test-skips.txt') "SKIP made up check: no reason`n" }; Says = '1 native check(s) did not run:', 'dcsqvcull: SKIP made up check' }
             @{ Name = 'a stamp skip that is not on the list'; Do = { $skipText.ofxr = 'SKIP xrfg_made_up_tests (ctest: skipped)' }; Says = '1 native check(s) did not run:', 'ofxr: SKIP xrfg_made_up_tests' }
@@ -367,8 +367,8 @@ Intro text | not a table.
     # test-native-suites.ps1). The launcher's stand-in ends it there.
     $signed = Join-Path $scratch 'signed'; $noted = Join-Path $scratch 'signed.txt'
     foreach ($name in 'build-release.ps1', 'source-commit.ps1', 'release-gates.ps1', 'native-builds.ps1', 'release-version.ps1', 'version.ps1') { Write-File (Join-Path $signed "scripts/$name") ([IO.File]::ReadAllText((Join-Path $PSScriptRoot $name))) }
-    foreach ($name in 'release-preflight', 'known-components', 'test-scripts', 'build-dcsqvcull', 'build-dcs-cpu-opt', 'build-pupil-shift', 'build-head-smoothing', 'build-launcher', 'check-contracts') {
-        Write-File (Join-Path $signed "scripts/$name.ps1") "for (`$i = 0; `$i -lt 50; `$i++) { try { [IO.File]::AppendAllText('$noted', `"$name `$args kind=`$(`$env:DCSC_BUILD_KIND) force=`$(`$env:DCSC_FORCE_TESTS)``n`"); break } catch { Start-Sleep -Milliseconds 20 } }`n`$told = '$scratch/signed-$name.exit'; if (Test-Path -LiteralPath `$told) { exit [int](Get-Content -LiteralPath `$told) }`n$(if ($name -eq 'build-launcher') { "while (@(Get-Content -LiteralPath '$noted' | Where-Object { `$_ -match '^build-(dcs|pupil|head)' }).Count -lt 4) { Start-Sleep -Milliseconds 100 }; throw 'the test ends here'" } else { '$global:LASTEXITCODE = 0' })"
+    foreach ($name in 'release-preflight', 'known-components', 'test-scripts', 'build-dcsqvcull', 'build-dcs-cpu-opt', 'build-pupil-shift', 'build-head-smoothing', 'build-head-view', 'build-launcher', 'check-contracts') {
+        Write-File (Join-Path $signed "scripts/$name.ps1") "for (`$i = 0; `$i -lt 50; `$i++) { try { [IO.File]::AppendAllText('$noted', `"$name `$args kind=`$(`$env:DCSC_BUILD_KIND) force=`$(`$env:DCSC_FORCE_TESTS)``n`"); break } catch { Start-Sleep -Milliseconds 20 } }`n`$told = '$scratch/signed-$name.exit'; if (Test-Path -LiteralPath `$told) { exit [int](Get-Content -LiteralPath `$told) }`n$(if ($name -eq 'build-launcher') { "while (@(Get-Content -LiteralPath '$noted' | Where-Object { `$_ -match '^build-(dcs|pupil|head)' }).Count -lt 5) { Start-Sleep -Milliseconds 100 }; throw 'the test ends here'" } else { '$global:LASTEXITCODE = 0' })"
     }
     Write-File (Join-Path $signed 'Directory.Build.props') '<Project><PropertyGroup><VersionPrefix>9.9.9</VersionPrefix></PropertyGroup></Project>'
     Write-File (Join-Path $signed '.gitignore') "artifacts/`n"
@@ -391,12 +391,12 @@ Intro text | not a table.
     Check 'signed build: a failed script test stops it, the last package stays' ((& $signedBuild @('-Sign')) -eq 'release-preflight known-components test-scripts' -and (& $kept) -and $said.Contains('RELEASE BUILD: FAIL (script tests)')) "$calls $said"
     Remove-Item -LiteralPath "$scratch/signed-test-scripts.exit"
     $order = & $signedBuild @('-Sign'); $native = @($calls | Where-Object { $_ -match '^build-(dcs|pupil|head)' })
-    Check 'signed build: then the old package goes and the four builds start' ($order.StartsWith('release-preflight known-components test-scripts check-contracts ') -and $native.Count -eq 4 -and -not (& $kept) -and $said.Contains('the test ends here')) "$calls $said"
+    Check 'signed build: then the old package goes and the five builds start' ($order.StartsWith('release-preflight known-components test-scripts check-contracts ') -and $native.Count -eq 5 -and -not (& $kept) -and $said.Contains('the test ends here')) "$calls $said"
     Check 'signed build: they know it is a release and are not forced' (-not @($native | Where-Object { $_ -notmatch 'kind=release force=$' }).Count) ($native -join ' | ')
     [void](& $signedBuild @('-Sign', '-ForceTests'))
     Check 'signed build: -ForceTests forces them' (-not @($calls | Where-Object { $_ -match '^build-(dcs|pupil|head)' -and $_ -notmatch 'kind=release force=1$' }).Count) ($calls -join ' | ')
     $order = & $signedBuild @('-LocalOnly')
-    Check 'local-only build: neither step, and its builds know it' ($order -notmatch 'known-components|test-scripts' -and @($calls | Where-Object { $_ -match '^build-(dcs|pupil|head).* kind=local-only force=$' }).Count -eq 4) ($calls -join ' | ')
+    Check 'local-only build: neither step, and its builds know it' ($order -notmatch 'known-components|test-scripts' -and @($calls | Where-Object { $_ -match '^build-(dcs|pupil|head).* kind=local-only force=$' }).Count -eq 5) ($calls -join ' | ')
     $order = @(foreach ($call in 'Start-NativeSuites $nativeRun', '& $dotnet publish', 'Complete-NativeSuites $nativeBuilds') { $release.IndexOf($call) })
     Check 'build-release: the app is published beside the first builds, before the timing tests' ($order[0] -gt 0 -and $order[1] -gt $order[0] -and $order[2] -gt $order[1]) ($order -join ' ')
     # On the packaged files it writes what is new and returns it.

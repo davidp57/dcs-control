@@ -27,7 +27,7 @@ public static class BindingsRuntime
     public static ProcessStartInfo? BuildStart(string stateRoot, VrProfile profile, int dcsPid, string? executable, string? cliDirectory = null)
     {
         var file = BindingsFile.LoadApplied(stateRoot);
-        if (file.ActiveIn(profile).Count == 0 && file.HeadView is not { Count: > 0 }) return null;
+        if (file.ActiveIn(profile).Count == 0 && HeadViewLayer.ActiveKeys(file, profile).Count == 0) return null;
         var directory = cliDirectory ?? AppContext.BaseDirectory;
         var cli = new[] { "DcsVr.Cli.exe", "DcsVr.Cli" }.Select(name => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
         if (cli is null) return null;
@@ -97,7 +97,7 @@ public static class BindingsRuntime
             {
                 if (applied() is not { } profile) { Log("The applied profile cannot be read."); return; }
                 var all = BindingsFile.Load(file);
-                bindings = [.. all.ActiveIn(profile), .. all.HeadView ?? []]; timings = all.Timings;
+                bindings = [.. all.ActiveIn(profile), .. HeadViewLayer.ActiveKeys(all, profile)]; timings = all.Timings;
                 lock (tracking) tracker?.Set(BindingMatcher.OnConnected(bindings, connected), timings);
                 foreach (var binding in bindings) Log($"  {NameOf(binding)}: {binding} -> {(HeadViewAction.Find(binding.Action) is null ? binding.Bridge.ToString() : "head view")}");
                 if (bindings.Count == 0) Log("  The applied profile uses no combination.");

@@ -36,6 +36,8 @@ public sealed partial record LaunchNotice(bool Running, string Text, string Todo
             (p.UsesPupilShift, "pupil", "Pupil shift"),
             (p.UsesDepthBoost, "depth", "Depth boost"),
             (p.UsesHeadSmoothing, "smoothing", "Head smoothing"),
+            (p.Pivot, "pivot", "Pivot"),
+            (p.SnapViews && p.SnapViewList.Count > 0, "snapviews", "Snap views"),
             (p.UsesHeadsetPanel && (p.HeadsetPanel || p.DiagnosticOverlayAtStart), "panel", "the headset panel"),
         }.Where(x => x.On).Select(x => (x.Key, x.Name)).ToArray();
     }
