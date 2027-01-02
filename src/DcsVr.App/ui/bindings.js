@@ -26,7 +26,8 @@ const pendingCombinations = () => !profile || !state?.appliedDraft || !state.app
 /** The combinations with those of `keys` (all of them without it) as at the last launch. */
 function appliedCombinations(keys = null) {
   const applied = state?.appliedCombinations; if (!applied) return clone(combinations);
-  const back = c => (!keys || keys.includes(c.key)) && applied.some(a => a.key === c.key);
+  // A head view key has no value in the profile that says it is gone: one in use that was not there then goes here.
+  const back = c => (!keys || keys.includes(c.key)) && (applied.some(a => a.key === c.key) || isHeadKey(c.key) && (headKeyUsed(c.key, profile) || headKeyUsed(c.key, state.appliedDraft)));
   return clone([...combinations.filter(c => !back(c)), ...applied.filter(c => !keys || keys.includes(c.key))]);
 }
 /** What a key was assigned to at the last launch. */

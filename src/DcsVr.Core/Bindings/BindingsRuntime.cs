@@ -27,7 +27,7 @@ public static class BindingsRuntime
     public static ProcessStartInfo? BuildStart(string stateRoot, VrProfile profile, int dcsPid, string? executable, string? cliDirectory = null)
     {
         var file = BindingsFile.LoadApplied(stateRoot);
-        if (file.ActiveIn(profile).Count == 0 && HeadViewLayer.ActiveKeys(file, profile).Count == 0) return null;
+        if (file.ActiveIn(profile).Count == 0 && !(profile.ForLaunch().UsesHeadView && file.HeadView is { Count: > 0 })) return null; // a snap view can be added in flight
         var directory = cliDirectory ?? AppContext.BaseDirectory;
         var cli = new[] { "DcsVr.Cli.exe", "DcsVr.Cli" }.Select(name => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
         if (cli is null) return null;
@@ -62,12 +62,12 @@ public static class BindingsRuntime
         using var mutex = new Mutex(initiallyOwned: false, MutexName, out _);
         bool held; try { held = mutex.WaitOne(HandoverWait); } catch (AbandonedMutexException) { held = true; }
         if (!held) { error.WriteLine("The combinations are already being read."); return 0; }
-        AppliedProfile? Applied() => new ControlService(AppContext.BaseDirectory, stateRoot).ReadAppliedProfile();
-        try { return Read(stateRoot, pid, executable, () => Applied()?.Profile, output, sound => BindingSoundPlayer.Play(stateRoot, sound)); }
+        var service = new ControlService(AppContext.BaseDirectory, stateRoot);
+        try { return Read(stateRoot, pid, executable, () => service.ReadAppliedProfile() is { } applied ? (applied.Profile, service.InFlight(applied)) : null, output, sound => BindingSoundPlayer.Play(stateRoot, sound)); }
         finally { mutex.ReleaseMutex(); }
     }
 
-    internal static int Read(string stateRoot, int pid, string? executable, Func<VrProfile?> applied, TextWriter output, Func<string, bool>? play = null)
+    internal static int Read(string stateRoot, int pid, string? executable, Func<(VrProfile Applied, VrProfile InFlight)?> profiles, TextWriter output, Func<string, bool>? play = null)
     {
         Directory.CreateDirectory(BindingsFile.FolderIn(stateRoot));
         // One flight per file: how a flight went is asked right after it.
@@ -88,16 +88,19 @@ public static class BindingsRuntime
         static string NameOf(KeyBinding binding) => BridgeAction.Find(binding.Action)?.Name ?? HeadViewAction.Find(binding.Action)!.Name;
         // Told of every change on the reader's thread; other combinations come from this one.
         PressTracker? tracker = null; var tracking = new Lock(); IReadOnlyList<InputDevice> connected = [];
-        DateTime written = default;
+        (DateTime Combinations, DateTime Live) written = default;
         void Reload()
         {
-            var file = BindingsFile.AppliedFileIn(stateRoot); var now = File.GetLastWriteTimeUtc(file); if (now == written) return;
-            written = now;
+            // The snap views can change in flight (Live mode), and with them which of the head view's keys do something.
+            var file = BindingsFile.AppliedFileIn(stateRoot); var now = (File.GetLastWriteTimeUtc(file), File.GetLastWriteTimeUtc(LiveRecordStore.PathIn(stateRoot))); if (now == written) return;
+            var sameFile = now.Item1 == written.Combinations; written = now;
             try
             {
-                if (applied() is not { } profile) { Log("The applied profile cannot be read."); return; }
+                if (profiles() is not { } profile) { Log("The applied profile cannot be read."); return; }
                 var all = BindingsFile.Load(file);
-                bindings = [.. all.ActiveIn(profile), .. HeadViewLayer.ActiveKeys(all, profile)]; timings = all.Timings;
+                KeyBinding[] active = [.. all.ActiveIn(profile.Applied), .. HeadViewLayer.ActiveKeys(all, profile.InFlight)];
+                if (sameFile && active.Select(b => b.Action).SequenceEqual(bindings.Select(b => b.Action))) return; // another setting: what is held stays held
+                bindings = active; timings = all.Timings;
                 lock (tracking) tracker?.Set(BindingMatcher.OnConnected(bindings, connected), timings);
                 foreach (var binding in bindings) Log($"  {NameOf(binding)}: {binding} -> {(HeadViewAction.Find(binding.Action) is null ? binding.Bridge.ToString() : "head view")}");
                 if (bindings.Count == 0) Log("  The applied profile uses no combination.");
@@ -111,7 +114,7 @@ public static class BindingsRuntime
         using var stopping = new ManualResetEvent(false); using var finished = new ManualResetEvent(false);
         using var standDown = new EventWaitHandle(false, EventResetMode.AutoReset, StandDownName);
         using var reader = new InputReader(); using var sender = new BridgeKeySender(reader.KeyHeld);
-        using var presses = new BlockingCollection<KeyBinding>(8);
+        using var presses = new BlockingCollection<(KeyBinding Binding, bool Elsewhere)>(8);
         // Of the DCS being followed. Opened before the first press, so that it is there however late a module looks.
         FlightKeys? inside = null; var insideLock = new Lock(); var inFlight = 0;
         // A lock of its own: a press inside DCS can keep the other one for a second.
@@ -129,8 +132,9 @@ public static class BindingsRuntime
         reader.DevicesListed += devices => Log("Controllers: " + (devices.Count == 0 ? "none" : string.Join(", ", devices.Select(d => $"{d.Name} ({d.Buttons} buttons, {d.Hats} hats)"))));
         tracker = new((binding, down) =>
         {
-            if (HeadViewAction.Find(binding.Action) is { } action) lock (headLock) head?.Set(action, down);
-            if (down) presses.TryAdd(binding); // one of the head view only for the log, which this thread never waits for
+            var taken = true;
+            if (HeadViewAction.Find(binding.Action) is not null) lock (headLock) taken = HandToHeadView(head, binding, down, ProcessInFront(), Volatile.Read(ref inFlight));
+            if (down) presses.TryAdd((binding, !taken)); // one of the head view only for the log, which this thread never waits for
         });
         lock (tracking) tracker.Set(bindings, timings);
         reader.DevicesListed += devices =>
@@ -150,9 +154,9 @@ public static class BindingsRuntime
         };
         var presser = new Thread(() =>
         {
-            foreach (var binding in presses.GetConsumingEnumerable())
+            foreach (var (binding, elsewhere) in presses.GetConsumingEnumerable())
             {
-                if (HeadViewAction.Find(binding.Action) is not null) { Log($"{NameOf(binding)}: {binding}"); continue; }
+                if (HeadViewAction.Find(binding.Action) is not null) { Log($"{NameOf(binding)}: {binding}" + (elsewhere ? " -> not taken: another window is in front of DCS" : "")); continue; }
                 if (!ForDcs(binding, ProcessInFront(), Volatile.Read(ref inFlight))) { Log($"{BridgeAction.Find(binding.Action)!.Name}: {binding} -> not pressed: another window is in front of DCS"); continue; }
                 sounds.Before(binding);
                 BridgePress? direct; lock (insideLock) direct = inside?.Press(binding.Action);
@@ -203,6 +207,13 @@ public static class BindingsRuntime
     /// <summary>The press can be meant for DCS, by the rule of every in-flight key (dcsvr_keys.h, ForDcs): with Shift and Ctrl or
     /// Alt always, anything else only with DCS in front. Some parts in DCS take a press from here without asking.</summary>
     internal static bool ForDcs(KeyBinding binding, int inFront, int dcs) => binding.Modifiers > 4 || inFront == dcs;
+    /// <summary>A key of the head view went down or up. By the same rule one that is not meant for DCS does not count; letting
+    /// go always does, so nothing stays held. False: not taken.</summary>
+    internal static bool HandToHeadView(HeadKeys? head, KeyBinding binding, bool down, int inFront, int dcs)
+    {
+        if (down && !ForDcs(binding, inFront, dcs)) return false;
+        head?.Set(HeadViewAction.Find(binding.Action)!, down); return true;
+    }
     private static int ProcessInFront() => GetForegroundWindow() is var window && window != 0 && GetWindowThreadProcessId(window, out var process) != 0 ? (int)process : 0;
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);

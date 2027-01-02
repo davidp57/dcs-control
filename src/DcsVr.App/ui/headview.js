@@ -70,7 +70,9 @@ function renderHeadView() {
   $('snapAdd').title = views.length >= SNAP_MAX ? `There are ${SNAP_MAX} already.` : '';
 }
 function addSnapView() {
-  const views = snapViewsOf(profile), slot = Array.from({length:SNAP_MAX},(_,i) => i+1).find(n => !views.some(v => v.slot === n)); if (!slot || busy) return;
+  const views = snapViewsOf(profile), free = Array.from({length:SNAP_MAX},(_,i) => i+1).filter(n => !views.some(v => v.slot === n));
+  // A number that has a key belongs to a view of another preset, or to one that was deleted: taken last.
+  const slot = free.find(n => !combinations.some(c => slotOf(c.key) === n)) ?? free[0]; if (!slot || busy) return;
   // The first one turns them on: that is what it is added for.
   if (!views.length) { profile.snapViews = true; showProfile(['snapViews']); }
   profile.snapViewList = [...clone(views), {slot, ...SNAP_DEFAULT}]; change();
@@ -79,8 +81,7 @@ function addSnapView() {
 function deleteSnapView(slot) {
   if (busy) return; const at = snapViewsOf(profile).findIndex(v => v.slot === slot), view = snapViewsOf(profile)[at]; if (!view) return;
   const before = {profile:clone(profile), dcs, options, combinations:clone(combinations)};
-  // Its key goes with it: a new view that gets this number later starts without one.
-  setCombinations(combinations.filter(c => slotOf(c.key) !== slot));
+  // Its key stays in the file: another preset can have a view with this number, and without the view it does nothing.
   profile.snapViewList = snapViewsOf(profile).filter(v => v.slot !== slot); change();
   const left = snapViewsOf(profile), next = left[Math.min(at, left.length-1)]; (next ? $('snap-'+next.slot).querySelector('.snap-label') : $('snapAdd')).focus();
   say(snapName(view)+' deleted.',() => { undoSteps.pop(); shownProfile = null; takeSettings(before); });

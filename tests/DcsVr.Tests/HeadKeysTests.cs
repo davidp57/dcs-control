@@ -51,6 +51,17 @@ static class HeadKeysTests
             using var named = HeadKeys.Open(-7)!; using var found = MemoryMappedFile.OpenExisting(HeadKeys.NameOf(-7)); using var seen = found.CreateViewAccessor(0, HeadKeys.Size); require(seen.ReadUInt32(0) == HeadKeys.Magic, "The block by its name.");
         });
 
+        test("Head view keys: with another window in front only Shift with Ctrl or Alt counts, and letting go always does", () =>
+        {
+            using var file = MemoryMappedFile.CreateNew(null, HeadKeys.Size); using var keys = HeadKeys.Of(file); using var view = file.CreateViewAccessor(0, HeadKeys.Size); // closed after the keys
+            KeyBinding button = new("headPivot", [Button(3)]), combination = new("headPivot", [BindingInput.OfKey(BindingKeys.Control), BindingInput.OfKey(BindingKeys.Shift), BindingInput.OfKey(0x50)]);
+            (uint, uint) Now() => (view.ReadUInt32(HeadKeys.Presses), view.ReadUInt32(HeadKeys.Held));
+            require(!BindingsRuntime.HandToHeadView(keys, button, true, 7, 8) && Now() == (0, 0), "Another window in front.");
+            require(BindingsRuntime.HandToHeadView(keys, button, true, 8, 8) && Now() == (1, 1), "DCS in front.");
+            require(BindingsRuntime.HandToHeadView(keys, button, false, 7, 8) && Now() == (1, 0), "Let go over another window.");
+            require(BindingsRuntime.HandToHeadView(keys, combination, true, 7, 8) && Now() == (2, 1) && BindingsRuntime.HandToHeadView(null, combination, true, 7, 8), "Ctrl+Shift, and no block.");
+        });
+
         test("Head view keys: the file keeps them with the kind of press and its times, and one without is written as before", () =>
         {
             var state = Path.Combine(root, "head-bindings"); var path = BindingsFile.PathIn(state);
@@ -69,6 +80,7 @@ static class HeadKeysTests
             File.WriteAllText(path, good); var cli = Directory.CreateDirectory(Path.Combine(root, "head-cli")).FullName; File.WriteAllText(Path.Combine(cli, "DcsVr.Cli.exe"), "");
             var uses = new VrProfile { Pivot = true, SnapViews = true, SnapViewList = [new(1)] };
             require(BindingsRuntime.BuildStart(state, uses, 42, null, cli) is not null, "No reader for the head view's keys."); require(BindingsRuntime.BuildStart(state, new(), 42, null, cli) is null, "A reader for a head view that is off.");
+            require(BindingsRuntime.BuildStart(state, uses with { SnapViewList = [new(7)] }, 42, null, cli) is not null, "A view can be added in flight, and the reader starts only with DCS.");
             read.WithHeadView("headPivot", null).WithHeadView("headSnapView1", null).Save(path); require(BindingsRuntime.BuildStart(state, uses, 42, null, cli) is null, "A reader for nothing.");
         });
     }

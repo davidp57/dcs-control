@@ -613,6 +613,7 @@ void settings() {
 }  // namespace
 
 int main() {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // a crash leaves what was said before it
     transition_math();
     continuous_math();
     pose_math();

@@ -169,6 +169,8 @@ static class HeadViewTests
             Require(live.Waiting.Count == 0 && live.Applied.Count == 2 && live.Written.Select(Path.GetFileName).SequenceEqual([HeadViewLayer.IniName]) && File.ReadAllText(ini) == HeadViewLayer.Ini(changed), live.Message);
             var snapsOnly = changed with { Pivot = false };
             live = Live(snapsOnly); Require(live.Waiting.Count == 0 && File.ReadAllText(ini) == HeadViewLayer.Ini(snapsOnly), "one of the two off: " + live.Message);
+            // The program that reads the keys goes by what is in flight: a view that came since the launch has its key at once.
+            Require(f.Service.InFlight(f.Service.ReadAppliedProfile()!) is { Pivot: false } now && now.SnapViewList.SequenceEqual(snapsOnly.SnapViewList), "in flight");
             // The last one off takes the layer out, which only a new start of DCS can.
             live = Live(snapsOnly with { SnapViews = false }); Require(live.Waiting.SequenceEqual(["snapViews"]) && live.Written.Count == 0 && File.ReadAllText(ini) == HeadViewLayer.Ini(snapsOnly), "both off: " + live.Message);
             // The logs the layer writes go with it, also the one of a second DCS start.

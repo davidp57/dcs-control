@@ -5,6 +5,8 @@ public sealed partial class ControlService
 {
     /// <summary>What Live mode wrote since the launch (<see cref="LiveRecordStore"/>).</summary>
     private LiveRecordStore LiveRecords => new(StateRoot);
+    /// <summary>The settings in effect in the running DCS: the applied ones with those Live mode wrote since.</summary>
+    public VrProfile InFlight(AppliedProfile applied) => JsonData.Deserialize<VrProfile>(LiveRecords.InEffect(applied).ToJsonString());
 
     /// <summary>
     /// Live mode: writes now, also while DCS runs, the settings its components re-read in flight (<see cref="LiveSettings"/>).

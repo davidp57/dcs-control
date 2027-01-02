@@ -82,7 +82,7 @@ it, one that is no number takes the default; the log says which. Yaw is positive
 | `TransitionSeconds` | 0.18 | 0 to 2 | The way there and back. |
 | `Hold` | 0 | 0, 1 | 1: while held. 0: one press on, the next off. |
 
-The app keeps a view's number for as long as the view exists, so deleting one changes neither the others nor their keys.
+The app keeps a view's number for as long as the view exists, so deleting one changes neither the others nor their keys. Without the view its key does nothing.
 
 ## Keys
 
