@@ -134,6 +134,9 @@ static class HeadSmoothingTests
             var monitor = Build(On(tracked) with { Desktop = true });
             Require(!monitor.Files.Any(Ours) && !monitor.LaunchEnvironment.ContainsKey(HeadSmoothingLayer.HotkeyVariable) && !Chain(monitor).Contains(Smoothing) && !DeploymentPlanner.LoadsOwnLayers((On(tracked) with { Desktop = true }).ForLaunch(), plain, true), "Optimizations only");
             Throws<InvalidDataException>(() => Build(On(tracked), null, all with { HeadSmoothingDll = null }));
+            // Loaded by Launch DCS alone, so a DCS started without it has to say so.
+            bool Missed(VrProfile p) => LaunchNotice.Parts(p).Any(part => part.Name == "Head smoothing");
+            Require(Missed(On(new() { QuadViews = QuadProvider.PimaxNative })) && !Missed(tracked) && !Missed(On(tracked) with { Desktop = true }), "DCS started without Launch DCS");
         });
         Test("Head smoothing: the shipped layer is checked before it is planned, its values change while DCS runs, its switch waits for the next launch, and Back to stock DCS leaves nothing of it", () =>
         {
