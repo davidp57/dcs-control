@@ -80,7 +80,7 @@ A preset is a profile file kept by the app in `%LOCALAPPDATA%\DcsControl\presets
 
 ## Features on Home
 
-Home lists the features with a switch each: Speed and smoothness (Engine Optimizations, CPU Boost, Quad Views, Frame generation), Sound (3D headphone audio), Picture and depth (DLSS, Color, Far depth, Depth boost, Periphery stability, DLSS 5). Each shows its name (a link to its settings), how it is set in one plain line ("Follows your eyes · focus 33% × 33% from Pimax Play", "Only when needed · NVIDIA · DCS renders up to 90 FPS"), and "Ran last flight" or what was off, only from a log of that flight. A switch that is off shows what the feature is for. Foveated Super Resolution has no row: it has its own tab under Picture and works without Quad Views only.
+Home lists the features with a switch each: Speed and smoothness (Engine Optimizations, CPU Boost, Quad Views, Frame generation), View and head (Head smoothing), Sound (3D headphone audio), Picture and depth (DLSS, Color, Far depth, Depth boost, Periphery stability, DLSS 5). Each shows its name (a link to its settings), how it is set in one plain line ("Follows your eyes · focus 33% × 33% from Pimax Play", "Only when needed · NVIDIA · DCS renders up to 90 FPS"), and "Ran last flight" or what was off, only from a log of that flight. A switch that is off shows what the feature is for. Foveated Super Resolution has no row: it has its own tab under Picture and works without Quad Views only.
 
 Dependencies resolve as you check. A short note appears under a row only when it matters:
 
