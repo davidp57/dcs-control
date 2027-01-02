@@ -319,7 +319,7 @@ public sealed partial class ControlService(string distributionRoot, string state
                 if (!File.Exists(pupilShift) || !File.Exists(pupilShift + ".sha256") || !Matches(pupilShift))
                     throw new InvalidDataException("The pupil shift layer is modified or incomplete.");
             }
-            return new DeploymentPlanner(new(ofxr, cheeky, layer, quad, ofxrLayer, engine, pupilShift)).Build(profile, inventory, ManagedRoot, draft, appliedFovea, ownedSettings, savedNeuralSha, ChainedDxgi(profile, inventory), ShaderCacheDirectoryFor(inventory.OptionsPath),
+            return new DeploymentPlanner(new(ofxr, cheeky, layer, quad, ofxrLayer, engine, pupilShift, HeadSmoothingLayer.Locate(profile, DistributionRoot, Matches))).Build(profile, inventory, ManagedRoot, draft, appliedFovea, ownedSettings, savedNeuralSha, ChainedDxgi(profile, inventory), ShaderCacheDirectoryFor(inventory.OptionsPath),
                 profile.UsesBinauralAudio ? Hrtf.ForDeployment() : null, live, savedNeuralLength);
         }
         // A component is the file its .sha256 names. Live mode writes no component: it takes the .sha256 as it is and

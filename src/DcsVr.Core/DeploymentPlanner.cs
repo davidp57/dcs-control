@@ -13,7 +13,8 @@ namespace DcsVr.Core;
 /// defer-until-submitted patch for Quad Views.</param>
 /// <param name="EngineDirectory">DCS engine optimizations (native/dcsqvcull): DcsQvCull.dll, DcsQvCullPayload.dll and DcsQvCull.lua.</param>
 /// <param name="PupilShiftDll">Pupil shift OpenXR layer (native/pupil_shift): XR_APILAYER_DCSVR_pupil_shift.dll.</param>
-public sealed record ComponentLocations(string? OfxrDirectory, string? CheekyDirectory, string? CheekyLayerDll, string? QuadViewsDirectory = null, string? OfxrLayerDll = null, string? EngineDirectory = null, string? PupilShiftDll = null);
+/// <param name="HeadSmoothingDll">Head smoothing OpenXR layer (<see cref="HeadSmoothingLayer"/>).</param>
+public sealed record ComponentLocations(string? OfxrDirectory, string? CheekyDirectory, string? CheekyLayerDll, string? QuadViewsDirectory = null, string? OfxrLayerDll = null, string? EngineDirectory = null, string? PupilShiftDll = null, string? HeadSmoothingDll = null);
 
 public sealed class DeploymentPlanner(ComponentLocations components)
 {
@@ -474,6 +475,19 @@ public sealed class DeploymentPlanner(ComponentLocations components)
                 if (VectorXr.RunsQuadViews(profile, inventory)) LoadHandsBelow(vector.Name!);
             }
         }
+        // Head smoothing goes below all of them, VectorXR included: every layer above then works with the one filtered head.
+        if (profile.UsesHeadSmoothing)
+        {
+            var source = components.HeadSmoothingDll is { } smoothing && File.Exists(smoothing) ? smoothing : throw new InvalidDataException("The head smoothing layer is unavailable.");
+            var folder = PathPolicy.UnderRoot(profileRoot, HeadSmoothingLayer.FolderName);
+            var dll = PathPolicy.UnderRoot(folder, HeadSmoothingLayer.DllName);
+            Add(dll, Comp(source), "Head smoothing OpenXR layer", runtimeLogs: [PathPolicy.UnderRoot(folder, "HeadSmoothing.log"), Path.Combine(folder, "HeadSmoothing.*.log")]);
+            var smoothingIni = HeadSmoothingLayer.Ini(profile);
+            Add(PathPolicy.UnderRoot(folder, HeadSmoothingLayer.IniName), new UTF8Encoding(false).GetBytes(smoothingIni), "Head smoothing settings", iniValues: IniFile.Parse(smoothingIni));
+            AddText(PathPolicy.UnderRoot(layersRoot, "head-smoothing.json"), ConfigurationWriters.LayerManifest(HeadSmoothingLayer.LayerName, dll, 1, "DCS Control · head smoothing"), "Profile head smoothing manifest");
+            layerNames.Insert(HeadSmoothingLayer.InsertAt(layerNames), HeadSmoothingLayer.LayerName);
+            environment[HeadSmoothingLayer.HotkeyVariable] = NeuralHotkeys.Environment(profile.HeadSmoothingToggleKey, HeadSmoothingLayer.DefaultKey);
+        }
         // Other programs' layers the pilot turned off for DCS (VR add-ons page): each by its own
         // disable_environment, so other games keep it. Also in Optimizations only: those are the pilot's choice.
         foreach (var off in OtherLayers.LaunchDisables(profile, inventory)) environment[off] = "1";
@@ -632,12 +646,12 @@ public sealed class DeploymentPlanner(ComponentLocations components)
     }
 
     /// <summary>Build enables at least one OpenXR layer for this launch profile: the conditions of its layer blocks, in their
-    /// order (Cheeky, bundled Quad Views, OFXR, eye-tracker bridge, Ultraleap, pupil shift, VectorXR). A new layer block
+    /// order (Cheeky, bundled Quad Views, OFXR, eye-tracker bridge, Ultraleap, pupil shift, VectorXR, head smoothing). A new layer block
     /// adds its condition here; the planner tests compare this with Build's chain.</summary>
     public static bool LoadsOwnLayers(VrProfile profile, InventorySnapshot inventory, bool perceptionLayerPresent) =>
         profile.UsesCheeky || profile.QuadViews == QuadProvider.QuadViewsFoveated || LoadsOfxr(profile)
         || GazeBridge.Required(profile) && GazeBridge.Find(inventory) is not null
-        || LoadsPerceptionLayer(profile, perceptionLayerPresent)
+        || LoadsPerceptionLayer(profile, perceptionLayerPresent) || profile.UsesHeadSmoothing
         || !profile.Desktop && profile.KeepsVectorXr && HandTrackingLayer.PlanFor(inventory, VectorXr.LayerName).Load is not null;
 
     /// <summary>OFXR is loaded: frame generation, or the headset panel or Fast head-turn compensation without it.</summary>

@@ -196,6 +196,9 @@ const CHECK_INFO = {
   'tobii-paused':['Desktop Tobii',{action:'resumeTobii',label:'Start Tobii'}],
   'pupil-gaze':['Pupil shift',{page:'pupil',label:'Open'}], 'pupil-radius':['Pupil shift',{reveal:'pupilShiftEyeRadiusMm',label:'Open'}], 'pupil-image':['Pupil shift',{reveal:'pupilShiftVirtualImageM',label:'Open'}],
   'periphery-stability-strength':['Periphery stability',{reveal:'peripheryStabilityStrength',label:'Open'}], 'periphery-stability-provider':['Periphery stability',{page:'foveation',label:'Open'}], 'far-depth-needs':['Far depth',{page:'pupil',label:'Open'}], 'dcs-msaa':['DCS anti-aliasing',null], 'dcs-color-grading':['DCS Color Grading',{reveal:'colorGradingOff',label:'Open'}], 'dcs-mirrors-fg':['DCS mirrors',null],
+  'smoothing-strength':['Head smoothing',{reveal:'headSmoothingStrength',label:'Open'}], 'smoothing-rotation-cutoff':['Head smoothing',{reveal:'headSmoothingRotationCutoff',label:'Open'}], 'smoothing-rotation-beta':['Head smoothing',{reveal:'headSmoothingRotationBeta',label:'Open'}],
+  'smoothing-position-cutoff':['Head smoothing',{reveal:'headSmoothingPositionCutoff',label:'Open'}], 'smoothing-position-beta':['Head smoothing',{reveal:'headSmoothingPositionBeta',label:'Open'}], 'smoothing-speed-cutoff':['Head smoothing',{reveal:'headSmoothingSpeedCutoff',label:'Open'}],
+  'smoothing-hotkey':['Head smoothing key',{reveal:'headSmoothingToggleKey',label:'Change'}], 'smoothing-hotkey-dcs':['Head smoothing key',{reveal:'headSmoothingToggleKey',label:'Change'}],
   'pupil-hotkey':['Pupil shift key',{reveal:'pupilShiftToggleKey',label:'Open'}], 'pupil-hotkey-dcs':['Pupil shift key',{reveal:'pupilShiftToggleKey',label:'Open'}],
   'depth-gaze':['Depth boost',{page:'pupil',label:'Open'}], 'depth-max':['Depth boost',{reveal:'depthBoostMax',label:'Open'}], 'depth-near':['Depth boost',{reveal:'depthBoostNearM',label:'Open'}],
   'depth-mode':['Depth boost',{reveal:'depthBoostMode',label:'Open'}], 'depth-realistic-max':['Depth boost',{reveal:'depthBoostRealisticMax',label:'Open'}], 'depth-far':['Depth boost',{reveal:'depthBoostFarStartM',label:'Open'}],
@@ -214,7 +217,7 @@ const CHECK_INFO = {
 };
 /** A key conflict opens the key its message names first (ProfileValidation's wording). */
 function conflictInfo(text) {
-  const key = [['frame generation key','frameGenModeKey'],['3D audio switch','audioToggleKey'],['Far depth','farDepthToggleKey'],['color mode key','colorModeKey'],['Depth boost switch','depthBoostToggleKey'],['Pupil shift switch','pupilShiftToggleKey'],
+  const key = [['frame generation key','frameGenModeKey'],['3D audio switch','audioToggleKey'],['Far depth','farDepthToggleKey'],['color mode key','colorModeKey'],['Depth boost switch','depthBoostToggleKey'],['Pupil shift switch','pupilShiftToggleKey'],['Head smoothing switch','headSmoothingToggleKey'],
     ['Engine Optimizations switch','engineToggleKey'],['DLSS 5 toggle','neuralToggleKey']].find(([name]) => String(text).startsWith('The '+name))?.[1] || 'diagnosticOverlayKey';
   return ['In-flight keys',{reveal:key,label:'Change'}];
 }

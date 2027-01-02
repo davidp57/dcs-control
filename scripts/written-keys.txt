@@ -341,6 +341,13 @@ DcsQvCull	VrFx	GazeDofSettleMs
 DcsQvCull	VrFx	GazeDofStrength
 DcsQvCull	VrFx	GazeDofToleranceD
 DcsQvCull	Water	SkipHiddenWater
+HeadSmoothing	HeadSmoothing	DCutoff
+HeadSmoothing	HeadSmoothing	Enabled
+HeadSmoothing	HeadSmoothing	PosBeta
+HeadSmoothing	HeadSmoothing	PosEnabled
+HeadSmoothing	HeadSmoothing	PosMinCutoff
+HeadSmoothing	HeadSmoothing	RotBeta
+HeadSmoothing	HeadSmoothing	RotMinCutoff
 Ofxr	diagnostics	flush_each_event
 Ofxr	diagnostics	frame_records
 Ofxr	diagnostics	logging_enabled

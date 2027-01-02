@@ -17,7 +17,7 @@ public static class LiveSettings
     public const string QuadFile = "settings.cfg";
     public const string FlowFile = "ofxr_bridge.ini";
     public const string NeuralFile = "CheekyFoveatedDLSS.ini";
-    public static IReadOnlyList<string> Files { get; } = [EngineFile, PupilFile, QuadFile, FlowFile, NeuralFile];
+    public static IReadOnlyList<string> Files { get; } = [EngineFile, PupilFile, QuadFile, FlowFile, NeuralFile, HeadSmoothingLayer.IniName];
 
     /// <summary>The keys of a live file that differ from the installed one because the profile changed. [Model]
     /// RecordersEmulatedLists also follows the module's log (<see cref="EngineOptimizations.EmulatedListsMatter(string?)"/>),
@@ -52,8 +52,8 @@ public static class LiveSettings
     /// FgMode: OFXR's generated-frame mode (Auto, fixed 2X or 3X), with NVIDIA frame generation and an OFXR that takes it
     /// from its live watcher (<see cref="FgModeInstalled"/>), when the session can switch (<see cref="FgModeSwitchable"/>).
     /// Edges: Fast head-turn compensation, whenever an OFXR that has it runs (<see cref="EdgeLeadInstalled"/>); a part of it may wait for the
-    /// next start (<see cref="PartlyFields"/>).</summary>
-    public enum Kind { Engine, Visual, Pupil, Quad, Flow, Neural, Panel, Audio, Dlss, FgMode, Edges }
+    /// next start (<see cref="PartlyFields"/>). Smoothing: the head smoothing layer's values, while it runs.</summary>
+    public enum Kind { Engine, Visual, Pupil, Quad, Flow, Neural, Panel, Audio, Dlss, FgMode, Edges, Smoothing }
 
     /// <summary>A live setting: its profile property (camelCase, as in profile.json and the interface's field ids) and the
     /// component files it lives in. A setting in two files is live only while both components run.</summary>
@@ -68,6 +68,7 @@ public static class LiveSettings
     private static Field N(string name) => new(name, Kind.Neural, NeuralFile);
     private static Field A(string name) => new(name, Kind.Audio, EngineFile);
     private static Field D(string name) => new(name, Kind.Dlss, EngineFile);
+    private static Field S(string name) => new(name, Kind.Smoothing, HeadSmoothingLayer.IniName);
 
     /// <summary>Every live setting (docs: the live-reload map). Cost weights and Texture dedupe switch on and off live; the
     /// Model allocator too from R144 (before: off only); Diagnostic hooks only on (<see cref="IsLiveKey"/>). Quad Views'
@@ -139,6 +140,9 @@ public static class LiveSettings
         // Cockpit space (docs/COCKPIT_SPACE.md section 7): all three Live, crossfaded by the module; only with a payload
         // whose audio part has it (CockpitSpaceInstalled).
         A("cockpitSpace"), A("cockpitSpaceFamily"), A("cockpitSpaceCanopy"),
+        // Every value of the layer's file. Its switch brings the layer itself, and its key is an environment variable: both wait.
+        S("headSmoothingStrength"), S("headSmoothingRotationCutoff"), S("headSmoothingRotationBeta"), S("headSmoothingPosition"),
+        S("headSmoothingPositionCutoff"), S("headSmoothingPositionBeta"), S("headSmoothingSpeedCutoff"),
     ];
     /// <summary>The DLSS card's settings, live only with an engine payload that reads them (<see cref="DlssFixesInstalled"/>):
     /// an earlier one ignores [DLSS] EdgeRepair* or runs the effects and glass only with EdgeRepair, so the page must say
@@ -399,13 +403,14 @@ public static class LiveSettings
         ReleaseVersion.Parse(journal?.AppVersion) is { } installed && installed.CompareTo(ReleaseVersion.Parse(version)) >= 0;
 
     /// <summary>The component behind <paramref name="file"/> re-reads it in a DCS started from <paramref name="applied"/>:
-    /// always for phase 1; Quad Views, OFXR and Cheeky only when installed by a current app (<see cref="Current"/>); Cheeky
+    /// always for phase 1 and head smoothing; Quad Views, OFXR and Cheeky only when installed by a current app (<see cref="Current"/>); Cheeky
     /// only in the build that does it (<see cref="NeuralReloads"/>); OFXR
     /// when DCS started with NVIDIA frame generation (its flow keys), or, installed by a 0.7 app, whenever it runs (its
     /// headset panel keys and Fast head-turn compensation; <see cref="IsLiveKey"/> then takes the flow keys only with NVIDIA frame generation).</summary>
     public static bool Reloads(string file, VrProfile applied, TransactionJournal journal)
     {
-        if (file.Equals(EngineFile, StringComparison.OrdinalIgnoreCase) || file.Equals(PupilFile, StringComparison.OrdinalIgnoreCase)) return true;
+        if (file.Equals(EngineFile, StringComparison.OrdinalIgnoreCase) || file.Equals(PupilFile, StringComparison.OrdinalIgnoreCase)
+            || file.Equals(HeadSmoothingLayer.IniName, StringComparison.OrdinalIgnoreCase)) return true;
         if (!Current(journal)) return false;
         if (file.Equals(NeuralFile, StringComparison.OrdinalIgnoreCase)) return NeuralReloads(journal);
         if (!file.Equals(FlowFile, StringComparison.OrdinalIgnoreCase)) return true;
@@ -679,6 +684,7 @@ public static class LiveSettings
         }
         if (file.Equals(FlowFile, StringComparison.OrdinalIgnoreCase)) return current && (nvidiaFlow && (FlowKeys.Contains(key) || fgQuality && FgQualityKeys.Contains(key) || fgMode && FgModeKeys.Contains(key)) || current07 && PanelKeys.Contains(key));
         if (file.Equals(NeuralFile, StringComparison.OrdinalIgnoreCase)) return current && NeuralKeys.Contains(key);
+        if (file.Equals(HeadSmoothingLayer.IniName, StringComparison.OrdinalIgnoreCase)) return true;
         var engine = file.Equals(EngineFile, StringComparison.OrdinalIgnoreCase);
         var keys = engine ? EngineKeys : file.Equals(PupilFile, StringComparison.OrdinalIgnoreCase) ? PupilKeys : null;
         if (keys is null) return false;
