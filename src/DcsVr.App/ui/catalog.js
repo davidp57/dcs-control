@@ -97,7 +97,7 @@ window.UI = (() => {
     pivot: {name:'Pivot', line:'Past a small angle your view turns further than your head.', get:'Check six without turning all the way round.', cost:'With frame generation, a little blur at edges in fast turns.', picture:'Same', needs:'Keep VectorXR head rotation off: only one may turn your view.', feature:'pivot', vr:true,
       main:['pivot','pivotAtStart','pivotYawMultiplier','pivotPitchMultiplier'], adv:['pivotYawDeadzone','pivotYawMaxExtra','pivotPitchDeadzone','pivotPitchMaxExtra','pivotRampSeconds','pivotSmoothing','pivotInSnapViews'], dev:[],
       heads:{pivotYawDeadzone:'Sideways', pivotPitchDeadzone:'Up and down', pivotRampSeconds:'Both'}},
-    snapviews: {name:'Snap views', line:'A key moves your view to a place you set, and back.', get:'A display or a side of the cockpit without moving your head.', picture:'Same', needs:'Keep VectorXR head rotation off: only one may turn your view.', feature:'snapViews', vr:true,
+    snapviews: {name:'Snap views', line:'A key moves your view to a place you set, and back.', get:'A display or a side of the cockpit without moving your head.', cost:'Your view moves without your head, which can feel odd.', picture:'Same', needs:'Keep VectorXR head rotation off: only one may turn your view.', feature:'snapViews', vr:true,
       main:['snapViews'], adv:[], dev:[]},
 
     audio: {name:'3D headphone audio', line:'Sounds come from their direction, in VR and on a monitor.', get:'You hear where aircraft, engines and cockpit sounds are.', cost:'A little processor time.', picture:'Same', needs:'Headphones.', key:'audioToggleKey', feature:'binauralAudio',
