@@ -54,6 +54,9 @@ static class BindingsTests
             BitConverter.TryWriteBytes(state, 0xFFFFu); Same(Update(), "-hat_1_right", "the centre of some drivers");
             BitConverter.TryWriteBytes(state.AsSpan(4), 0u); Same(Update(), "", "a hat the device does not have");
             tracker.Lost(); require(!tracker.Held().Any(), "Held after it was unplugged."); Same(Update(), "", "the first state after connecting again");
+            tracker.Lost(); state[16 + 39] = 0; tracker.Update(state, settling: true); state[16 + 39] = 0x80;
+            require(tracker.Update(state, settling: true).Count == 0 && tracker.Held().Any(h => h.Button == 39), "A button held all the time, told late by the device, looked like a press.");
+            state[16 + 39] = 0; Same(Update(), "-button_40", "let go after the device settled");
             require(DeviceTracker.Points(0, HatDirection.Up) && DeviceTracker.Points(35999, HatDirection.Up) && DeviceTracker.Points(18000, HatDirection.Down) && DeviceTracker.Points(27000, HatDirection.Left) && !DeviceTracker.Points(27000, HatDirection.Up), "Hat directions.");
         });
 

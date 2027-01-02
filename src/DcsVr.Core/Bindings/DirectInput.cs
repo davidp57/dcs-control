@@ -10,6 +10,10 @@ internal sealed class DirectInputDevices : IDisposable
     private const uint GameControllers = 4, AttachedOnly = 1, Background = 8, NonExclusive = 2;
     private static readonly Guid SystemKeyboard = new("6F1D2B61-D5A0-11CF-BFC7-444553540000");
 
+    /// <summary>DirectInput says that nothing is pressed until the first report of a device comes, 30 to 45 ms after it is
+    /// opened (measured with a WinWing stick): a button held all the time would look like a press.</summary>
+    private const int SettleMilliseconds = 300;
+
     private readonly nint _window;
     private readonly IDirectInput8 _input;
     private readonly List<Open> _open = [];
@@ -20,6 +24,8 @@ internal sealed class DirectInputDevices : IDisposable
         public IDirectInputDevice8 Device { get; } = device;
         public DeviceTracker Tracker { get; } = new(description);
         public int Failures { get; set; }
+        /// <summary>When it first answered, or null while it does not.</summary>
+        public long? Since { get; set; }
     }
 
     /// <exception cref="COMException">DirectInput could not start.</exception>
@@ -69,12 +75,13 @@ internal sealed class DirectInputDevices : IDisposable
             if (open.Device.GetDeviceState((uint)_state.Length, _state) < 0)
             {
                 // Unplugged, or not acquired yet: asked again, but only every half a second while it keeps failing.
-                open.Tracker.Lost();
+                open.Tracker.Lost(); open.Since = null;
                 if (open.Failures++ % 32 == 0) open.Device.Acquire();
                 continue;
             }
             open.Failures = 0;
-            var some = open.Tracker.Update(_state);
+            var now = Environment.TickCount64;
+            var some = open.Tracker.Update(_state, now - (open.Since ??= now) < SettleMilliseconds);
             if (some.Count > 0) (changes ??= []).AddRange(some);
         }
         return changes is null ? [] : changes;
