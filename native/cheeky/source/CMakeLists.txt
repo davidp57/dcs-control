@@ -275,7 +275,8 @@ if(MSVC)
     target_compile_options(CheekyDcsNrCodecTests PRIVATE /W4 /permissive- /utf-8 /EHsc)
 endif()
 add_test(NAME DcsNrCodecTests COMMAND CheekyDcsNrCodecTests)
-set_tests_properties(DcsNrCodecTests PROPERTIES TIMEOUT 300)
+# All of it on WARP where there is no graphics card: over 300 s on a hosted runner with 4 CPUs.
+set_tests_properties(DcsNrCodecTests PROPERTIES TIMEOUT 900)
 # DCS Control quiet lock: wall-clock verdicts run with the machine to themselves (label alone).
 set_tests_properties(DcsVrStatusTests CheekyCalibrationModesTests PROPERTIES LABELS alone)
 # The release's runtime the build is compared with (scripts/cheeky-stereo-runtime.py, made by scripts/build-upstream.ps1).

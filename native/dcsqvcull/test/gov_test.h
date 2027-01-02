@@ -932,8 +932,12 @@ void GpuBusy() {
   const bool first = perfmon::KmtSample(&a, &p);
   Sleep(250);
   const bool second = perfmon::KmtSample(&a, &p);
-  Check(!first && second && a >= 0 && a <= 100 && (p < 0 || (p >= 0 && p <= 100)),
-        "gpu busy (D3DKMT): the first sample primes, the second is a percentage");
+  // Windows' software adapter (a PC without a graphics card, a hosted runner) has nodes, but no running time.
+  if (perfmon::g_ad.desc.VendorId == 0x1414 && !second)
+    QvSkip("gpu busy: no graphics card, only Windows' software adapter\n");
+  else
+    Check(!first && second && a >= 0 && a <= 100 && (p < 0 || (p >= 0 && p <= 100)),
+          "gpu busy (D3DKMT): the first sample primes, the second is a percentage");
   // The video memory of a second comes from D3DKMT too: DXGI's figures (their own reading, a moment later).
   perfmon::g_vramSeen = perfmon::VramSeen();
   perfmon::VramSecond();
