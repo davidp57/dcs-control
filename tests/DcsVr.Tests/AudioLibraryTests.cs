@@ -76,7 +76,8 @@ static class AudioLibraryTests
             Throws<InvalidDataException>(() => library.Import(sofa, "default", converter)); Throws<InvalidDataException>(() => library.Import(sofa, "a\\b", converter));
             Throws<InvalidDataException>(() => library.Import(Make("hrtf-sofa/ears.txt", "x"), "txt", converter));
             // A set edited or damaged on disk is no longer offered or deployed.
-            var second = library.Import(sofa, "ears 2", converter); var bytes = File.ReadAllBytes(Path.Combine(library.Folder, "ears 2.dcshrtf")); bytes[300] ^= 1; File.WriteAllBytes(Path.Combine(library.Folder, "ears 2.dcshrtf"), bytes);
+            var second = library.Import(sofa, "ears 2", converter); var damagedSet = Path.Combine(library.Folder, "ears 2.dcshrtf"); var bytes = File.ReadAllBytes(damagedSet); bytes[300] ^= 1; File.WriteAllBytes(damagedSet, bytes);
+            File.SetLastWriteTimeUtc(damagedSet, DateTime.UtcNow.AddSeconds(5)); // the library knows a file by size and time: on a fast disk both writes can have the same one
             Require(second.Name == "ears 2" && library.List().Select(s => s.Name).SequenceEqual(["ears"]) && library.ForDeployment().Single().Name == "ears" && !library.Contains("ears 2"), "damaged: left out");
             Require(CliHrtfConverter.MidSentence("This is not a SOFA file.") == "this is not a SOFA file." && CliHrtfConverter.MidSentence("SOFA convention unknown") == "SOFA convention unknown"
                 && CliHrtfConverter.MidSentence("Data.Delay is not finite.") == "Data.Delay is not finite." && CliHrtfConverter.MidSentence("only 50 directions") == "only 50 directions", "the converter's reason continues the sentence");
