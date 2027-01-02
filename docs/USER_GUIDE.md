@@ -627,12 +627,18 @@ Launch DCS sets DCS's **Speaker layout** to **Stereo** while it is on. Don't use
 
 **Bind & Sound** beside a key assigns it. While this page is open, a key or combination lights up when you hold it, so you can check it without DCS. This shows that DCS Control reads it, not that DCS answered. A key alone needs Ctrl, Alt or Shift, except F-keys, Pause, Scroll Lock, Insert, Home, End, Page Up and Page Down. A combination DCS uses by default is accepted with a note. Ctrl+Alt with F8 to F12, Page Up or Page Down is reserved.
 
-**Bind & Sound** takes one key or button, or up to four joystick buttons, hat directions and keys held together, from one device or several. It works when the last one goes down, in any order, but not while another of Ctrl, Alt and Shift is held.
+**Bind & Sound** takes one key or button, or up to four joystick buttons, hat directions and keys held together, from one device or several. It works when the last one goes down, in any order, but not while another of Ctrl, Alt and Shift is held. If one of its buttons also has a function alone, press the one at the end of the list last.
 
 - **Record all together**: hold everything, then let go.
 - **Record last only**: the same, but only what you pressed last is kept. For a controller whose own modifier already changes the button.
 - **Or build it one by one**: choose the device and its button, or the keyboard and its key, and press **Add**. **Show what I press** names the button, hat direction or key you press and picks it in the lists; nothing is added until you press **Add**.
 - **On / Off**, beside the title: Off leaves the function without a key, and the page says **Not assigned**. What you had is kept for when you turn it on again.
+
+**Press** chooses how it is pressed: a press, a **long press** or a **double press**. The same buttons can have a function for each.
+
+- A long press works once you have held it for 500 ms; you can set 200 to 2000. A double press works when the second press comes within 300 ms of the first; you can set 100 to 1000. The times are the same for all keys.
+- When the same buttons also have a long press, the normal press works when you let go. When they have a double press, it works once the time for the second press is over. Without one of these a press works at once.
+- A modifier counts when you press the button. Pressing or letting go of the modifier after that changes nothing.
 
 **Sound** gives the combination a sound, none by default. Choose one from the list, or **Browse** for a WAV file of your own: DCS Control keeps a copy. **Test** plays it.
 

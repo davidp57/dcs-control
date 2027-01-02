@@ -27,12 +27,17 @@ public sealed class InputReader : IDisposable
 
     /// <summary>A key, button or hat direction went down or up.</summary>
     public event Action<InputChange>? Changed;
+    /// <summary>The devices were looked at, every 15 ms, after the changes of that look.</summary>
+    public event Action? Polled;
     /// <summary>The controllers were listed again: at the start and after one is connected or removed.</summary>
     public event Action<IReadOnlyList<InputDevice>>? DevicesListed;
 
     /// <summary>Why the controllers cannot be read, or null.</summary>
     public string? ControllerProblem { get; private set; }
     public bool KeyHeld(int key) => _keyboard.Held(key);
+
+    /// <summary>Whether this input is held now; false once its device is gone. Only for a handler of this reader's events.</summary>
+    public bool Held(BindingInput input) => input.Key is { } key ? _keyboard.Held(key) : _controllers is { } all && all.Held() is { Count: > 0 } held && all.Devices is var devices && held.Any(h => BindingMatcher.Is(input, h, devices));
 
     /// <summary>The combinations a change completes. Only for a handler of <see cref="Changed"/>.</summary>
     public IReadOnlyList<KeyBinding> Completed(IEnumerable<KeyBinding> bindings, InputChange change) =>
@@ -97,7 +102,7 @@ public sealed class InputReader : IDisposable
             var now = Environment.TickCount64;
             if (now < nextPoll) continue;
             nextPoll = now + PollMilliseconds;
-            if (_controllers is null) continue;
+            if (_controllers is null) { Polled?.Invoke(); continue; }
             if (_refreshAt >= 0 && now >= _refreshAt)
             {
                 _refreshAt = -1;
@@ -105,6 +110,7 @@ public sealed class InputReader : IDisposable
             }
             var changes = _controllers.Poll();
             for (var i = 0; i < changes.Count; i++) { _later = [.. changes.Skip(i + 1).Where(c => c.Down).Select(c => c.Input)]; Changed?.Invoke(changes[i]); }
+            Polled?.Invoke();
         }
     }
 

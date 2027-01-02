@@ -86,12 +86,21 @@ public sealed record KeyBinding(string Action, IReadOnlyList<BindingInput> Input
 {
     public const int MaxInputs = 4;
 
+    /// <summary>A short, a long or a double press.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public PressKind Press { get; init; }
+
     /// <summary>What the profile must hold for this action. The modules want exactly the modifiers they were given, and
     /// those of the combination are held while the bridge key is pressed, so the bridge key carries them.</summary>
     [JsonIgnore] public Hotkey Bridge => new(BridgeAction.Find(Action)?.BridgeKey ?? 0, Modifiers);
     [JsonIgnore] public int Modifiers => BindingKeys.Modifiers.Where(m => Inputs.Any(i => i.Key == m.Key)).Sum(m => m.Bit);
 
-    public override string ToString() => string.Join(" + ", Inputs);
+    public override string ToString() => string.Join(" + ", Inputs) + Press switch { PressKind.Long => " (long press)", PressKind.Double => " (double press)", _ => "" };
+
+    /// <summary>The same inputs in any order, however they are pressed.</summary>
+    internal bool SameInputs(KeyBinding other) => Inputs.Count == other.Inputs.Count && other.Inputs.All(i => Inputs.Any(i.Same));
+
+    /// <summary>The input the others modify: the one recorded last that is not Ctrl, Alt or Shift.</summary>
+    [JsonIgnore] internal BindingInput Button => Inputs.LastOrDefault(i => i.Key is not { } key || !BindingKeys.IsModifier(key)) ?? Inputs[^1];
 
     /// <summary>Every input of <paramref name="other"/> and at least one more.</summary>
     internal bool Extends(KeyBinding other) => Inputs.Count > other.Inputs.Count && other.Inputs.All(i => Inputs.Any(i.Same));
@@ -126,6 +135,23 @@ public sealed record BindingsFile(int SchemaVersion, IReadOnlyList<KeyBinding> B
     public const int CurrentSchema = 1;
     /// <summary>The sounds of the actions without a combination now, by action: another key keeps them. Null without any.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? KeptSounds { get; init; }
+    /// <summary>The combinations of the head view layer, each with the id of a <see cref="HeadViewAction"/>. Null without any.
+    /// No profile names them: the layer reads no key itself.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<KeyBinding>? HeadView { get; init; }
+    /// <summary>The times of a long and a double press; null is the default (<see cref="PressTimings"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? LongPressMs { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? DoublePressMs { get; init; }
+    [JsonIgnore] public PressTimings Timings => PressTimings.Of(LongPressMs, DoublePressMs);
+    /// <summary>With another time for this kind of press, brought into its range. The default is not written.</summary>
+    public BindingsFile WithTime(PressKind press, int milliseconds)
+    {
+        var (was, now) = (Timings, press switch { PressKind.Long => PressTimings.Of(milliseconds, DoublePressMs), PressKind.Double => PressTimings.Of(LongPressMs, milliseconds), _ => Timings });
+        return now == was ? this : this with
+        {
+            LongPressMs = now.LongMilliseconds == PressTimings.DefaultLong ? null : now.LongMilliseconds,
+            DoublePressMs = now.DoubleMilliseconds == PressTimings.DefaultDouble ? null : now.DoubleMilliseconds
+        };
+    }
     /// <summary>The folder of the combinations and the reader's log, in DCS Control's state folder.</summary>
     public static string FolderIn(string stateRoot) => System.IO.Path.Combine(stateRoot, "bindings");
     public static string PathIn(string stateRoot) => System.IO.Path.Combine(FolderIn(stateRoot), "bindings.json");
@@ -166,6 +192,11 @@ public sealed record BindingsFile(int SchemaVersion, IReadOnlyList<KeyBinding> B
             if (binding?.Inputs is null || binding.Inputs.Any(i => i is null) || BridgeAction.Find(binding.Action ?? "") is null) throw new InvalidDataException($"{Path.GetFileName(path)} holds an unknown action.");
             if ((KeyBinding.Problem(binding.Inputs) ?? KeyBinding.SoundProblem(binding.Action!, binding.Sounds)) is { } problem) throw new InvalidDataException($"{Path.GetFileName(path)}, {binding.Action}: {problem}");
         }
+        foreach (var binding in file.HeadView ?? [])
+        {
+            if (binding?.Inputs is null || binding.Inputs.Any(i => i is null) || HeadViewAction.Find(binding.Action ?? "") is null || binding.Sounds is not null) throw new InvalidDataException($"{Path.GetFileName(path)} holds an unknown head view action.");
+            if (KeyBinding.Problem(binding.Inputs) is { } problem) throw new InvalidDataException($"{Path.GetFileName(path)}, {binding.Action}: {problem}");
+        }
         foreach (var (action, sounds) in file.KeptSounds ?? new Dictionary<string, IReadOnlyDictionary<string, string>>())
             if (sounds is null || KeyBinding.SoundProblem(action, sounds) is not null) throw new InvalidDataException($"{Path.GetFileName(path)} holds an unknown sound.");
         return file;
@@ -180,11 +211,18 @@ public sealed record BindingsFile(int SchemaVersion, IReadOnlyList<KeyBinding> B
 
     /// <summary>These combinations with the one of <paramref name="action"/> replaced, or removed when null. Removed without a
     /// word about its sounds (null), they are kept for the next one; with none (empty) they are forgotten.</summary>
-    public BindingsFile With(string action, IReadOnlyList<BindingInput>? inputs, IReadOnlyDictionary<string, string>? sounds = null)
+    public BindingsFile With(string action, IReadOnlyList<BindingInput>? inputs, IReadOnlyDictionary<string, string>? sounds = null, PressKind press = PressKind.Normal)
     {
         var others = Bindings.Where(b => b.Action != action);
         var kept = (KeptSounds ?? new Dictionary<string, IReadOnlyDictionary<string, string>>()).Where(k => k.Key != action).ToDictionary();
         if (inputs is null && sounds is null && (Bindings.FirstOrDefault(b => b.Action == action)?.Sounds ?? KeptSounds?.GetValueOrDefault(action)) is { Count: > 0 } had) kept[action] = had;
-        return this with { Bindings = [.. inputs is null ? others : others.Append(new KeyBinding(action, inputs, sounds is { Count: > 0 } ? sounds : null))], KeptSounds = kept.Count > 0 ? kept : null };
+        return this with { Bindings = [.. inputs is null ? others : others.Append(new KeyBinding(action, inputs, sounds is { Count: > 0 } ? sounds : null) { Press = press })], KeptSounds = kept.Count > 0 ? kept : null };
+    }
+    /// <summary>These combinations with the one of a head view action replaced, or removed when null.</summary>
+    public BindingsFile WithHeadView(string action, IReadOnlyList<BindingInput>? inputs, PressKind press = PressKind.Normal)
+    {
+        var others = (HeadView ?? []).Where(b => b.Action != action);
+        KeyBinding[] next = [.. inputs is null ? others : others.Append(new KeyBinding(action, inputs) { Press = press })];
+        return this with { HeadView = next.Length > 0 ? next : null };
     }
 }

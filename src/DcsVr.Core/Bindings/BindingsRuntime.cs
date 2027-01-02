@@ -26,7 +26,8 @@ public static class BindingsRuntime
     /// <exception cref="InvalidDataException">The combinations cannot be read.</exception>
     public static ProcessStartInfo? BuildStart(string stateRoot, VrProfile profile, int dcsPid, string? executable, string? cliDirectory = null)
     {
-        if (BindingsFile.LoadApplied(stateRoot).ActiveIn(profile).Count == 0) return null;
+        var file = BindingsFile.LoadApplied(stateRoot);
+        if (file.ActiveIn(profile).Count == 0 && file.HeadView is not { Count: > 0 }) return null;
         var directory = cliDirectory ?? AppContext.BaseDirectory;
         var cli = new[] { "DcsVr.Cli.exe", "DcsVr.Cli" }.Select(name => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
         if (cli is null) return null;
@@ -83,7 +84,10 @@ public static class BindingsRuntime
         }
 
         // Its log can hold what was pressed only as the combinations' names: never another key.
-        IReadOnlyList<KeyBinding> bindings = [];
+        IReadOnlyList<KeyBinding> bindings = []; var timings = new PressTimings();
+        static string NameOf(KeyBinding binding) => BridgeAction.Find(binding.Action)?.Name ?? HeadViewAction.Find(binding.Action)!.Name;
+        // Told of every change on the reader's thread; other combinations come from this one.
+        PressTracker? tracker = null; var tracking = new Lock(); IReadOnlyList<InputDevice> connected = [];
         DateTime written = default;
         void Reload()
         {
@@ -92,9 +96,12 @@ public static class BindingsRuntime
             try
             {
                 if (applied() is not { } profile) { Log("The applied profile cannot be read."); return; }
-                Volatile.Write(ref bindings, BindingsFile.Load(file).ActiveIn(profile));
-                foreach (var binding in bindings) Log($"  {BridgeAction.Find(binding.Action)!.Name}: {binding} -> {binding.Bridge}");
+                var all = BindingsFile.Load(file);
+                bindings = [.. all.ActiveIn(profile), .. all.HeadView ?? []]; timings = all.Timings;
+                lock (tracking) tracker?.Set(BindingMatcher.OnConnected(bindings, connected), timings);
+                foreach (var binding in bindings) Log($"  {NameOf(binding)}: {binding} -> {(HeadViewAction.Find(binding.Action) is null ? binding.Bridge.ToString() : "head view")}");
                 if (bindings.Count == 0) Log("  The applied profile uses no combination.");
+                else if (bindings.Any(b => b.Press != PressKind.Normal)) Log($"  A long press takes {timings.LongMilliseconds} ms, a double press at most {timings.DoubleMilliseconds} ms between its two.");
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { Log("The combinations cannot be read: " + e.Message); }
         }
@@ -107,16 +114,45 @@ public static class BindingsRuntime
         using var presses = new BlockingCollection<KeyBinding>(8);
         // Of the DCS being followed. Opened before the first press, so that it is there however late a module looks.
         FlightKeys? inside = null; var insideLock = new Lock(); var inFlight = 0;
-        void Attach(int? dcs) { Volatile.Write(ref inFlight, dcs ?? 0); lock (insideLock) { inside?.Dispose(); inside = dcs is { } id ? FlightKeys.Open(id) : null; } }
+        // A lock of its own: a press inside DCS can keep the other one for a second.
+        HeadKeys? head = null; var headLock = new Lock();
+        void Attach(int? dcs)
+        {
+            Volatile.Write(ref inFlight, dcs ?? 0);
+            lock (insideLock) { inside?.Dispose(); inside = dcs is { } id ? FlightKeys.Open(id) : null; }
+            bool refused; lock (headLock) { head?.Dispose(); head = dcs is { } id ? HeadKeys.Open(id) : null; refused = dcs is not null && head is null; }
+            if (refused && bindings.Any(b => HeadViewAction.Find(b.Action) is not null)) Log("The head view keys cannot be handed to this DCS.");
+        }
         // Never the name of the pilot's own sound file: this log goes into diagnostic packages.
         using var sounds = new SoundFeedback(action => { lock (insideLock) return inside?.SwitchOf(action); }, (binding, state) => Log($"  {BridgeAction.Find(binding.Action)!.Name} is now: {state.Name}"),
             sound => { if (play?.Invoke(sound) == false) Log("  Its sound could not be played."); });
         reader.DevicesListed += devices => Log("Controllers: " + (devices.Count == 0 ? "none" : string.Join(", ", devices.Select(d => $"{d.Name} ({d.Buttons} buttons, {d.Hats} hats)"))));
-        reader.Changed += change => { foreach (var binding in reader.Completed(Volatile.Read(ref bindings), change)) presses.TryAdd(binding); };
+        tracker = new((binding, down) =>
+        {
+            if (HeadViewAction.Find(binding.Action) is { } action) lock (headLock) head?.Set(action, down);
+            if (down) presses.TryAdd(binding); // one of the head view only for the log, which this thread never waits for
+        });
+        lock (tracking) tracker.Set(bindings, timings);
+        reader.DevicesListed += devices =>
+        {
+            lock (tracking)
+            {
+                connected = devices; var now = BindingMatcher.OnConnected(tracker.Bindings, devices);
+                if (!ReferenceEquals(now, tracker.Bindings)) tracker.Set(now, timings);
+            }
+        };
+        reader.Changed += change => { lock (tracking) tracker.Apply(change, reader.Completed(tracker.Bindings, change), Environment.TickCount64); };
+        reader.Polled += () =>
+        {
+            var now = Environment.TickCount64;
+            lock (tracking) tracker.Tick(now, reader.Held);
+            lock (headLock) head?.Beat(now);
+        };
         var presser = new Thread(() =>
         {
             foreach (var binding in presses.GetConsumingEnumerable())
             {
+                if (HeadViewAction.Find(binding.Action) is not null) { Log($"{NameOf(binding)}: {binding}"); continue; }
                 if (!ForDcs(binding, ProcessInFront(), Volatile.Read(ref inFlight))) { Log($"{BridgeAction.Find(binding.Action)!.Name}: {binding} -> not pressed: another window is in front of DCS"); continue; }
                 sounds.Before(binding);
                 BridgePress? direct; lock (insideLock) direct = inside?.Press(binding.Action);
